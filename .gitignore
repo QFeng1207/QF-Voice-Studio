@@ -1,0 +1,63 @@
+# Machine-specific builds, SDK packages and project notes
+/build/
+/dist/
+/vendor/
+/README.local.md
+/PROGRESS.md
+/验收记录.md
+
+# Local settings, secrets and voice projects
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.log
+*.err
+*.db
+*.db-*
+*.sqlite*
+*.qfv
+*.qfvz
+*.qf.part
+settings.json
+astrbot-link.json
+local-models.path
+/QF Voice Studio Data/
+/models/
+/voices/
+/outputs/
+/exports/
+*.safetensors
+*.ckpt
+*.gguf
+*.pt
+*.pth
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.opus
+*.mp4
+
+# Test source and two synthetic examples only
+/checks/*
+!/checks/*.py
+!/checks/*.ps1
+!/checks/*.cs
+!/checks/*.js
+!/checks/verified/
+/checks/verified/*
+!/checks/verified/QF-Voice-Studio试听.wav
+!/docs/assets/letter.wav
+
+# Editor and Python caches
+__pycache__/
+*.py[cod]
+.venv/
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

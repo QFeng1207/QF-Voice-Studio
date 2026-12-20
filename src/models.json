@@ -1,0 +1,74 @@
+{
+  "asr/qwen3_asr_0.6b_bf16.safetensors": {
+    "group": "asr",
+    "bytes": 1564928184,
+    "sha": "eb350ce7510a538eb136d8320db470a0761713c47de6e12b0fca090d4fc15ecf",
+    "url": "https://huggingface.co/PedroMarinhoDev/Qwen3-ASR-ComfyUI/resolve/main/qwen3_asr_0.6b_bf16.safetensors"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/audio_tokenizer/model.safetensors": {
+    "group": "shared",
+    "bytes": 682293092,
+    "sha": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/audio_tokenizer/model.safetensors"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/Breeze-TTS-2-bf16.safetensors": {
+    "group": "bf16",
+    "bytes": 6966557274,
+    "sha": "86fb2aba30c63e826393dba09168ebd6ef52278f0c0b57fb8dde4448e323300a",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/Breeze-TTS-2-bf16.safetensors"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/Breeze-TTS-2-int8-hybrid.safetensors": {
+    "group": "int8",
+    "bytes": 4863779632,
+    "sha": "e9f80ab9976caa3b5905e3d87e71d053aad8fae6b0e75caecbca9efdcf1cb2c8",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/Breeze-TTS-2-int8-hybrid.safetensors"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/audio_tokenizer/config.json": {
+    "group": "shared",
+    "bytes": 2336,
+    "sha": "ee65bb901c876664ab8707c487157aa1a6ee57c65969b28fb5ec9dc211e68167",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/audio_tokenizer/config.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/audio_tokenizer/configuration.json": {
+    "group": "shared",
+    "bytes": 76,
+    "sha": "6bc26d64eb5024b4d1dab5a52371958b429256d6c9d59787f1f5294a54e0cebd",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/audio_tokenizer/configuration.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/audio_tokenizer/preprocessor_config.json": {
+    "group": "shared",
+    "bytes": 234,
+    "sha": "fcb3805e597e786d4067706e602f6688524640f8d3396790e2e09b5942fcbdfb",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/audio_tokenizer/preprocessor_config.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/config.json": {
+    "group": "shared",
+    "bytes": 10161,
+    "sha": "57849eb756ca1602efe89afcc5c70379dd127f8deeb9f655204d4340190ea929",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/config.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/generation_config.json": {
+    "group": "shared",
+    "bytes": 251,
+    "sha": "2ef3f2c0ab8d9ad241059138a795433c5410fd9954efb9625674ecd2a9529434",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/generation_config.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/special_tokens_map.json": {
+    "group": "shared",
+    "bytes": 886,
+    "sha": "194f265bb588d142a16f27d9576104eb3dab3d7ba9961541d2d6e3d5e77e6470",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/special_tokens_map.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/tokenizer.json": {
+    "group": "shared",
+    "bytes": 33386945,
+    "sha": "d3ec9ac3eb2392389b9f5112e85d8b43316494addb587ba7b7a9d61eac23af96",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/tokenizer.json"
+  },
+  "breezetts2/drbaph_Breeze-TTS-2-comfyui/tokenizer_config.json": {
+    "group": "shared",
+    "bytes": 1157960,
+    "sha": "2c084fd6725c2284e8aa6da095a8d036d48fe79665595bfcd50371821b620e44",
+    "url": "https://huggingface.co/drbaph/Breeze-TTS-2-comfyui/resolve/main/tokenizer_config.json"
+  }
+}

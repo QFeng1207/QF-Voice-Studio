@@ -1,0 +1,8 @@
+name: astrbot_plugin_qf_voice
+display_name: QF Voice Studio
+desc: 在本机为 QQ 对话合成语音。支持会话音色、情绪、语速和文字回退。
+author: QFeng1207
+version: v0.1.0
+astrbot_version: ">=4.29.4,<5"
+support_platforms:
+  - aiocqhttp

@@ -1,0 +1,13 @@
+$ErrorActionPreference='Stop'
+Set-Location (Split-Path $PSScriptRoot)
+$bin=(Resolve-Path 'build\Studio').Path
+$compiler="$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& .\packaging\icon.ps1
+Copy-Item src\*.py,src\*.json,src\studio.ico -Destination $bin -Force
+Copy-Item src\ui -Destination $bin -Recurse -Force
+py -B packaging\payload.py plugin
+if($LASTEXITCODE){throw "AstrBot 插件打包失败"}
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:src\studio.ico "/out:$bin\QF Voice Studio.exe" /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll "/r:$bin\Microsoft.Web.WebView2.Core.dll" "/r:$bin\Microsoft.Web.WebView2.WinForms.dll" src\Host.cs
+if($LASTEXITCODE){throw "编译失败"}
+Get-Item -LiteralPath "$bin\QF Voice Studio.exe" | Select-Object FullName,Length,LastWriteTime
+
