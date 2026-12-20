@@ -4,7 +4,7 @@
 
 Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Studio runs Breeze TTS 2 locally. Assign a voice to each speaker, listen to the scene, then regenerate just the lines you want to change.
 
-**0.1.1 · Source preview** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
+**0.1.1** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
 
 ![Voice cloning workspace with a reference sample, a three-line script and the waveform player](docs/assets/studio.png)
 

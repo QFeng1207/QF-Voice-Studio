@@ -4,7 +4,7 @@
 
 QF Voice Studio 是一款基于 Breeze TTS 2 的 Windows 本地配音工作室。粘贴台词或导入 SRT 字幕，为每位说话人选好音色，就能在本机生成配音。试听后，哪句需要调整就单独重做哪句。
 
-**0.1.1 · 源码预览版** &nbsp; Windows 10/11 x64 · NVIDIA 显卡 · 中文界面 · 支持中英文语音合成
+**0.1.1** &nbsp; Windows 10/11 x64 · NVIDIA 显卡 · 中文界面 · 支持中英文语音合成
 
 ![克隆配音工作区，左侧为参考音色和生成参数，右侧为台词，底部为波形播放器](docs/assets/studio.png)
 
