@@ -5,6 +5,7 @@ root=Path(__file__).resolve().parents[1]
 build=root/'build'
 app=build/'Studio'
 dist=root/'dist'
+version=json.loads((root/'src/version.json').read_bytes())['version']
 plugin='astrbot_plugin_qf_voice'
 archive_name=plugin+'.zip'
 def package_plugin():
@@ -35,17 +36,17 @@ def payload():
             names.append(n)
             z.write(p,n)
         assert all(n in names for n in ['QF Voice Studio.exe','studio.py','assets.py','py/python.exe','engine.py','ffmpeg/bin/ffmpeg.exe','Uninstall.exe','speech_api.py','qf_link.py',archive_name])
-        z.writestr('qf-install.json',json.dumps({'name':'QF Voice Studio','version':'0.1.0','files':names}))
+        z.writestr('qf-install.json',json.dumps({'name':'QF Voice Studio','version':version,'files':names}))
     print('client',len(names),(build/'client.zip').stat().st_size)
 def full():
     rt=json.loads((app/'runtime.json').read_bytes())
     archive=dist/rt['name']
     assert digest(archive)==rt['sha']
-    with (dist/'QF-Voice-Studio-0.1.0-Full-x64.exe').open('wb') as out:
+    with (dist/f'QF-Voice-Studio-{version}-Full-x64.exe').open('wb') as out:
         for p in (build/'FullStub.exe',archive):
             with p.open('rb') as f:shutil.copyfileobj(f,out,2**22)
     with (dist/'SHA256SUMS.txt').open('w',encoding='utf8') as h:
-        for p in sorted(dist.glob('*.exe'))+[archive,dist/archive_name]:
+        for p in sorted(dist.glob(f'QF-Voice-Studio-{version}-*-x64.exe'))+[archive,dist/archive_name]:
             print(p.name,p.stat().st_size)
             print(digest(p),p.name,file=h)
 if __name__=='__main__':(full if 'full' in sys.argv else package_plugin if 'plugin' in sys.argv else payload)()

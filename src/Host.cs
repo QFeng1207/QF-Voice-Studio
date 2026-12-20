@@ -12,11 +12,11 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 using System.Reflection;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("QF Voice Studio")]
 [assembly: AssemblyProduct("QF Voice Studio")]
 [assembly: AssemblyCompany("QFeng1207")]
-[assembly: AssemblyVersion("0.1.0.0")]
 
 class StudioWindow:Form {
     [DllImport("kernel32.dll")] static extern IntPtr CreateJobObject(IntPtr a,string n);
@@ -171,6 +171,36 @@ class StudioWindow:Form {
         if(!test)MessageBox.Show("启动失败，请查看运行日志。\n"+text,Text);
         closing=true;Environment.ExitCode=1;Close();
     }
+    void Receive(string line){
+        if(closing)return;
+        var reply=json.Deserialize<Dictionary<string,object>>(line);
+        if(!reply.ContainsKey("installer")){
+            view.CoreWebView2.PostWebMessageAsJson(line);
+            return;
+        }
+        try{
+            if(test)throw new Exception("自检模式不允许安装更新");
+            var update=(Dictionary<string,object>)reply["installer"];
+            string path=(string)update["path"],version=(string)update["version"];
+            if(!System.Text.RegularExpressions.Regex.IsMatch(version,@"^[0-9]+\.[0-9]+\.[0-9]+$")||
+               new Version(version)<=new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString(3))||
+               Path.GetFileName(path)!="QF-Voice-Studio-"+version+"-Lite-x64.exe")
+                throw new Exception("无效的更新包版本");
+            // Keep the verified file locked until Windows has opened the image.
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var hash=SHA256.Create()){
+                if(BitConverter.ToString(hash.ComputeHash(file)).Replace("-","").ToLowerInvariant()!=(string)update["sha"])
+                    throw new Exception("更新包发生变化，请重新下载");
+                string args=File.Exists(Path.Combine(Home,"qf-install.json"))?
+                    "--update "+Process.GetCurrentProcess().Id+" \""+Home.TrimEnd('\\')+"\"":"";
+                Process.Start(new ProcessStartInfo(path,args){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
+            }
+            closing=true;
+            Close();
+        }catch(Exception ex){
+            view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new {id=reply["id"],error=ex.Message}));
+        }
+    }
     async Task Init(){
         var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(profile,"WebView"));
         await view.EnsureCoreWebView2Async(env);
@@ -295,7 +325,7 @@ class StudioWindow:Form {
                 if(msg!=null && !closing)web.PostWebMessageAsJson(json.Serialize(new {id=msg["id"],error=ex.Message}));
             }
         };
-        var info=new ProcessStartInfo(Path.Combine(Home,"py","python.exe"),"-u -B studio.py \""+Path.Combine(profile,"settings.json")+"\"");
+        var info=new ProcessStartInfo(Path.Combine(Home,"py","python.exe"),"-u -B studio.py \""+Path.Combine(profile,"settings.json")+"\""+(test?"":" --updates"));
         info.UseShellExecute=false;info.CreateNoWindow=true;info.WorkingDirectory=Home;
         info.RedirectStandardInput=info.RedirectStandardOutput=info.RedirectStandardError=true;
         info.StandardOutputEncoding=info.StandardErrorEncoding=new UTF8Encoding(false);
@@ -303,7 +333,7 @@ class StudioWindow:Form {
         // The pipe has no server port. Use UTF-8 in both directions.
         
         backend=new Process{StartInfo=info};
-        backend.OutputDataReceived+=(s,e)=>{if(!closing && e.Data!=null)BeginInvoke(new Action(()=>{if(!closing)web.PostWebMessageAsJson(e.Data);}));};
+        backend.OutputDataReceived+=(s,e)=>{if(!closing && e.Data!=null)BeginInvoke(new Action(()=>Receive(e.Data)));};
         backend.ErrorDataReceived+=(s,e)=>{if(e.Data!=null)File.AppendAllText(Path.Combine(profile,"python.log"),e.Data+"\r\n");};
         backend.Start();
         job=CreateJobObject(IntPtr.Zero,null);

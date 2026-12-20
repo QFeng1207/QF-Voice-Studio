@@ -2,6 +2,7 @@ param([string]$Label="实测 QF",[string]$Models='')
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $w=(Get-Location).Path
+$version=(Get-Content -Raw -Encoding UTF8 -LiteralPath src\version.json | ConvertFrom-Json).version
 if(!$Models){$Models="$w\checks\GPU\models"}
 if(!(Test-Path -LiteralPath $Models -PathType Container)){throw '请通过 -Models 传入已有的测试模型目录'}
 $utf=New-Object System.Text.UTF8Encoding($false)
@@ -9,7 +10,7 @@ $items=@()
 foreach($v in 'Full','Lite'){
     $target="$w\checks\$Label-$v"
     if(Test-Path -LiteralPath $target){throw '需要新的验收目录'}
-    $exe="$w\dist\QF-Voice-Studio-0.1.0-$v-x64.exe"
+    $exe="$w\dist\QF-Voice-Studio-$version-$v-x64.exe"
     $items+=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList @('--verify',('"'+$target+'"')) -PassThru -RedirectStandardError "$w\checks\$Label-$v.err"
 }
 foreach ($index in 1,0) {
@@ -23,6 +24,7 @@ foreach ($index in 1,0) {
         if((Get-FileHash -LiteralPath "$target\$name").Hash -ne (Get-FileHash -LiteralPath "$w\build\Studio\$name").Hash){throw "内容不匹配 $v $name"}
     }
     Write-Output "PASS $v matches local EXE, uninstaller, icon, worker and UI"
+    if ((Get-Item -LiteralPath "$target\QF Voice Studio.exe").VersionInfo.ProductVersion -ne "$version.0" -or (Get-Content -Raw -LiteralPath "$target\version.json" | ConvertFrom-Json).version -ne $version) {throw '程序版本与清单不一致'}
     $arguments='--self-test'
     if($v -eq 'Full'){
         New-Item "$target\proof" -ItemType Directory | Out-Null

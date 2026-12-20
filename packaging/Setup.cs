@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 [assembly: AssemblyProduct("QF Voice Studio Setup")]
-[assembly: AssemblyVersion("0.1.0.0")]
 class Setup:Form {
 #if FULL
     static readonly bool full=true;
@@ -21,6 +20,7 @@ class Setup:Form {
     const string edition="轻量版";
 #endif
     const string app="QF Voice Studio",exe="QF Voice Studio.exe";
+    static readonly string version=Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
     const string reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\QFVoiceStudio";
     static string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",app);
     static Label label(string s,int y,int h){return new Label{Text=s,Left=34,Top=y,Width=540,Height=h};}
@@ -32,17 +32,32 @@ class Setup:Form {
     ProgressBar bar=new ProgressBar{Top=366,Left=34,Width=540,Height=8};
     Button install=new Button{Text="安装",Top=400,Left=425,Width=148,Height=42,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(87,87,230),ForeColor=Color.White};
     bool busy;
-    Setup(){
+    Setup(int parent){
         Text=app+" 安装向导";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.White;AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Microsoft YaHei UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(610,472);
         var title=label(app,28,50);title.Font=new Font("Segoe UI",21,FontStyle.Bold);
         title.ForeColor=Color.FromArgb(57,66,147);
-        Controls.AddRange(new Control[]{title,label(edition+"   ·   v0.1.0   ·   Windows x64 + NVIDIA",82,30),
+        Controls.AddRange(new Control[]{title,label(edition+"   ·   v"+version+"   ·   Windows x64 + NVIDIA",82,30),
            label((full?"包含本地推理环境。":"运行环境需另行下载或导入。")+"主模型请在应用中选择已有目录或下载。",118,42),
            label("程序安装位置",170,27),dir,browse,desktop,menu,launch,hint,bar,install});
         hint.Text="仅供学习与技术交流。使用前请确认模型许可和录音授权。";
+        if(parent>0){
+            install.Text="更新";
+            desktop.Checked=menu.Checked=false;
+            dir.Enabled=browse.Enabled=install.Enabled=false;
+            hint.Text="正在等待工作室退出…";
+            Shown+=async(s,e)=>{
+                try{
+                    using(var p=Process.GetProcessById(parent)){
+                        if(!await Task.Run(()=>p.WaitForExit(30000)))throw new IOException("请先退出工作室后再更新。");
+                    }
+                }catch(ArgumentException){} // The previous process already exited.
+                catch(Exception ex){hint.Text=ex.Message;install.Enabled=true;return;}
+                if(!IsDisposed){install.Enabled=true;install.PerformClick();}
+            };
+        }
         FormClosing+=(s,e)=>e.Cancel=busy;
         browse.Click+=(s,e)=>{using(var f=new FolderBrowserDialog{Description="选择程序的上级目录"})if(f.ShowDialog()==DialogResult.OK)dir.Text=Path.Combine(f.SelectedPath,app);};
         install.Click+=async(s,e)=>{
@@ -73,7 +88,12 @@ class Setup:Form {
             if(checkOnly)throw new IOException("验收目录已存在。");
             var map=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(path,"qf-install.json")));
             if((string)map["name"]!=app||!File.Exists(Path.Combine(path,exe)))throw new IOException("旧版安装清单无效。");
-            if(Process.GetProcessesByName(app).Length>0)throw new IOException("请先退出正在运行的工作室。");
+            foreach(var p in Process.GetProcessesByName(app)){
+                using(p){
+                    try{if(String.Equals(p.MainModule.FileName,Path.Combine(path,exe),StringComparison.OrdinalIgnoreCase))throw new IOException("请先退出正在运行的工作室。");}
+                    catch(InvalidOperationException){}
+                }
+            }
         }
         var drive=new DriveInfo(Path.GetPathRoot(path));
         if(drive.AvailableFreeSpace<(full?7200000000L:700000000L))throw new IOException("可用磁盘空间不足，请更改安装目录。");
@@ -121,7 +141,7 @@ class Setup:Form {
                 if(desktop)Shortcut(Environment.SpecialFolder.DesktopDirectory,path);
                 if(menu)Shortcut(Environment.SpecialFolder.Programs,path);
                 using(var key=Registry.CurrentUser.CreateSubKey(reg)){
-                    key.SetValue("DisplayName",app);key.SetValue("DisplayVersion","0.1.0");key.SetValue("Publisher","QFeng1207");
+                    key.SetValue("DisplayName",app);key.SetValue("DisplayVersion",version);key.SetValue("Publisher","QFeng1207");
                     key.SetValue("InstallLocation",path);key.SetValue("DisplayIcon",Path.Combine(path,exe));
                     key.SetValue("UninstallString","\""+Path.Combine(path,"Uninstall.exe")+"\"");
                 }
@@ -145,6 +165,12 @@ class Setup:Form {
             }catch(Exception ex){Console.Error.WriteLine(ex.ToString());return 1;}
         }
         using(var key=Registry.CurrentUser.OpenSubKey(reg))if(key!=null)target=(string)key.GetValue("InstallLocation",target);
-        Application.Run(new Setup());return 0;
+        int parent=0;
+        if(args.Length==3&&args[0]=="--update"&&
+           String.Equals(Path.GetFullPath(args[2]).TrimEnd('\\'),target.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase)&&
+           File.Exists(Path.Combine(target,"qf-install.json"))){
+            Int32.TryParse(args[1],out parent);
+        }
+        Application.Run(new Setup(parent));return 0;
     }
 }

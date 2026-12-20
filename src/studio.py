@@ -85,9 +85,10 @@ def bundle(path,doc):
     finally:temp.unlink(missing_ok=True)
 
 class Studio:
-    def __init__(self,config):
+    def __init__(self,config,check_updates=False):
         self.config=Path(config)
         self.opts=read(self.config,{})
+        self.opts.setdefault('githubAuth',True)
         self.data=Path(self.opts.get('root',self.config.parent/'QF Voice Studio Data')).resolve()
         hint=APP/'local-models.path'
         if not self.opts and hint.is_file():
@@ -103,6 +104,7 @@ class Studio:
         self.presets=self.paths['presets']/'presets.json'
         self.casts=self.paths['presets']/'voice-casts.json'
         self.transfer=assets.Transfer()
+        self.updater=assets.Transfer()
         self.statusmsg=''
         self.release={}
         self.meter={}
@@ -130,16 +132,40 @@ class Studio:
         self.worker_thread=threading.Thread(target=self.worker,daemon=True)
         self.worker_thread.start()
         background(self.monitor)
-        if self.opts.get('repo') and self.opts.get('updates','check')!='manual':background(self.release_check)
+        if check_updates and self.opts.get('updates','download')!='manual':self.release_check()
         if self.opts.get('setup') and self.opts.get('boot','auto')=='auto' and self.engine.py.exists():background(self.boot)
     def release_check(self):
-        try:
-            self.release=assets.latest(self.opts.get('repo',''))
-            if self.release.get('new') and self.release.get('asset') and self.opts.get('updates')=='download':
-                self.transfer.launch(self.transfer.update,self.release['asset'],self.paths['cache'])
-        except Exception as ex:
-            self.release={'error':str(ex)}
-        return self.release
+        if self.updater.info['busy']:raise ValueError('正在检查或下载更新')
+        self.release={}
+        self.updater.launch(self.fetch_update,True)
+    def fetch_update(self,check):
+        self.updater.progress('正在检查新版本',0)
+        token=assets.github_token(self.opts.get('githubAuth',False))
+        if check:
+            self.release=assets.latest(token)
+            if not self.release['new']:return '当前已是最新版本'
+        asset=self.release.get('asset')
+        if not asset or not self.release.get('new'):raise ValueError('新版缺少可验证的轻量安装包')
+        cache=self.paths['cache']
+        if assets.valid(cache/asset['name'],asset):self.release['ready']=True
+        elif check and self.opts.get('updates','download')!='download':return '发现新版本 '+self.release['version']
+        else:
+            self.updater.update(asset,cache,token)
+            self.release['ready']=True
+        return '新版 '+self.release['version']+' 已通过 SHA-256 校验，可以安装'
+    def update_status(self):
+        return dict(self.updater.info,version=self.release.get('version'),new=self.release.get('new',False),
+                    ready=self.release.get('ready',False),notes=self.release.get('notes',''),
+                    size=self.release.get('asset',{}).get('bytes',0),installed=(APP/'qf-install.json').is_file())
+    def checked_installer(self):
+        if self.updater.info['busy'] or not self.release.get('new') or not self.release.get('ready'):
+            raise ValueError('请先完成更新检查和下载')
+        asset=self.release['asset']
+        target=self.paths['cache']/asset['name']
+        if not assets.valid(target,asset):
+            self.release.pop('ready',None)
+            raise ValueError('安装包校验失败，请重新下载')
+        return dict(path=str(target),sha=asset['sha'],version=self.release['version'])
     def monitor(self):
         while not self.exit:
             memory=psutil.virtual_memory()
@@ -154,6 +180,8 @@ class Studio:
     def close(self):
         if self.exit:return
         self.exit=True
+        self.transfer.stop.set()
+        self.updater.stop.set()
         self.speech.stop()
         self.engine.closed=True
         self.wake.set()
@@ -166,7 +194,7 @@ class Studio:
         return dict(opts=dict(self.opts,root=str(self.data)),paths={k:str(v) for k,v in self.paths.items()},lib=self.lib,presets=read(self.presets,{}),casts=read(self.casts,{}),
             recent=[dict(row) for row in self.db.execute('SELECT * FROM projects ORDER BY stamp DESC LIMIT 12')],
             recovery=[str(f) for f in sorted(self.paths['backups'].glob('auto-*.qfv'),reverse=True)][:10],
-            templates=[f.name for f in (APP/'templates').glob('*.json')],version='0.1.0')
+            templates=[f.name for f in (APP/'templates').glob('*.json')],version=assets.VERSION,repo=assets.REPO,runtimeBytes=assets.RUNTIME['bytes'])
     def status(self,history=250,service=False):
         jobs=[dict(r) for r in self.db.execute(f"""SELECT id,state,stamp,name,mode,done,total,output,error,started,elapsed FROM jobs
         WHERE NOT ({HISTORY}) OR id IN (SELECT id FROM jobs WHERE {HISTORY} ORDER BY id DESC LIMIT ?)
@@ -174,7 +202,7 @@ class Studio:
         CASE WHEN state='queued' THEN rank ELSE -id END""",(max(1,int(history)),))]
         count=self.db.execute(f'SELECT count(*) FROM jobs WHERE {HISTORY}').fetchone()[0]
         return dict(jobs=jobs,historyCount=count,service=self.speech.status(service),engine=self.engine.status(),url=self.engine.url,runtime=self.engine.py.exists(),models=assets.inventory(self.paths['models']),
-            transfer=self.transfer.info,msg=self.statusmsg,meter=self.meter,free=shutil.disk_usage(self.paths['models']).free,active=self.running)
+            transfer=self.transfer.info,update=self.update_status(),msg=self.statusmsg,meter=self.meter,free=shutil.disk_usage(self.paths['models']).free,active=self.running)
     def clear_history(self,ids):
         if not isinstance(ids,list) or any(type(i)!=int or i<1 for i in ids):raise ValueError('历史记录编号无效')
         with self.lock:
@@ -453,6 +481,8 @@ class Studio:
             return found
         if cmd=='settings':
             opts=a['opts']
+            if 'updates' in opts and opts['updates'] not in ('check','manual','download'):raise ValueError('更新方式无效')
+            if 'githubAuth' in opts and type(opts['githubAuth'])!=bool:raise ValueError('授权选项无效')
             if not 0<=int(opts.get('port',0))<65536:raise ValueError('端口必须为 0 至 65535')
             if 'models' in opts:
                 p=assets.choose(opts['models'])
@@ -464,7 +494,7 @@ class Studio:
                     e.models=self.paths['models']=p
             self.opts.update(opts)
             write(self.config,self.opts)
-            if self.opts.get('boot','auto')=='auto' and self.engine.py.exists() and e.status()=='未启动':background(self.boot)
+            if ('boot' in opts or 'models' in opts) and not self.transfer.info['busy'] and self.opts.get('boot','auto')=='auto' and self.engine.py.exists() and e.status()=='未启动':background(self.boot)
             return self.configinfo()
         if cmd=='parse':
             return audio.parse(a['doc'],role_names(self.lib))
@@ -517,22 +547,29 @@ class Studio:
             return
         if cmd=='pauseDownload':self.transfer.stop.set();return
         if cmd=='runtime':
-            if self.running:raise ValueError('请等待当前生成结束')
+            if self.running or self.speech.server or self.transfer.info['busy'] or db.execute("SELECT 1 FROM jobs WHERE state='queued'").fetchone():
+                raise ValueError('请先完成队列和下载，并停止 API 服务')
             e.stop()
-            self.transfer.launch(self.transfer.runtime,a['path'],self.paths['cache'])
+            self.transfer.launch(self.transfer.runtime,a['path'],self.paths['cache'],self.opts.get('githubAuth',False))
             return
-        if cmd=='releases':return self.release_check() if a.get('check') else self.release
+        if cmd=='releases':
+            if a.get('check'):self.release_check()
+            return self.update_status()
+        if cmd=='pauseUpdate':self.updater.stop.set();return
         if cmd=='update':
-            asset=self.release.get('asset')
-            if not asset or not self.release.get('new'):raise ValueError('没有通过检查的新版安装包')
-            if self.running:raise ValueError('等待当前任务完成后再更新')
-            target=self.paths['cache']/asset['name']
-            if assets.valid(target,asset):return str(target)
-            self.transfer.launch(self.transfer.update,asset,self.paths['cache'])
-            return ''
+            if not self.release.get('asset') or not self.release.get('new'):raise ValueError('请先检查新版本')
+            self.updater.launch(self.fetch_update,False)
+            return self.update_status()
+        if cmd=='revealUpdate':return self.checked_installer()['path']
+        if cmd=='installUpdate':
+            if self.running or self.transfer.info['busy'] or self.speech.server or db.execute("SELECT 1 FROM jobs WHERE state='queued'").fetchone():
+                raise ValueError('请先完成或暂停队列、下载，并停止 API 服务')
+            return self.checked_installer()
         if cmd=='diagnose':return self.diagnostics()
         if cmd=='engine':
-            if a['op']=='start':background(self.boot)
+            if a['op']=='start':
+                if self.transfer.info['busy']:raise ValueError('请等待文件操作完成')
+                background(self.boot)
             elif self.running:raise ValueError('请先暂停正在执行的任务')
             elif a['op']=='stop':e.stop()
             elif a['op']=='free':e.free()
@@ -559,11 +596,13 @@ class Studio:
 if __name__=='__main__':
     sys.stdin.reconfigure(encoding='utf8')
     sys.stdout.reconfigure(encoding='utf8')
-    studio=Studio(sys.argv[1])
+    studio=Studio(sys.argv[1],check_updates='--updates' in sys.argv[2:])
     try:
         for line in sys.stdin:
             msg=json.loads(line)
-            try:reply=dict(id=msg['id'],data=studio.call(msg['cmd'],msg.get('args',{})))
+            try:
+                data=studio.call(msg['cmd'],msg.get('args',{}))
+                reply=dict(installer=data,id=msg['id']) if msg['cmd']=='installUpdate' else dict(id=msg['id'],data=data)
             except Exception as ex:
                 logging.exception('命令 %s',msg['cmd'])
                 reply=dict(id=msg['id'],error=str(ex) or type(ex).__name__)

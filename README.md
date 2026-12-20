@@ -4,7 +4,7 @@
 
 Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Studio runs Breeze TTS 2 locally. Assign a voice to each speaker, listen to the scene, then regenerate just the lines you want to change.
 
-**0.1.0 · Source preview** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
+**0.1.1 · Source preview** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
 
 ![Voice cloning workspace with a reference sample, a three-line script and the waveform player](docs/assets/studio.png)
 
@@ -17,6 +17,12 @@ Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Stu
 - **Review and export.** Seek or loop the waveform, adjust playback speed, and export a mix, separate tracks or clips in WAV, FLAC or MP3. The bottom player is optional.
 - **Pick up where you left off.** The SQLite queue saves completed segments. Resume interrupted work manually. Cancelled jobs stay cancelled.
 - **Connect another app.** Expose selected voices through a local HTTP API or pair the studio with AstrBot for QQ.
+
+## Updates
+
+The Settings page checks the private GitHub Releases channel when the app starts. Enable **Use local GitHub authorization** during private testing. The app can download the Lite installer and verify its SHA-256 before asking you to install it. The runtime is split into 128 MiB parts because GitHub limits each release asset to under 2 GiB. Parts resume after an interrupted download and are joined and verified before the runtime is installed. The Full installer is kept as a local build artifact because it is larger than GitHub's per-asset limit.
+
+The service is off by default. Update installation waits for active jobs, downloads and the local API to stop, then opens the installer. The old installation and runtime are kept as a rollback copy.
 
 ## Generate your first clip
 

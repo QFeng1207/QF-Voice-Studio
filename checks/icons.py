@@ -1,5 +1,6 @@
 """Compare the native icon resources in all four executables to the approved build."""
 import ctypes as c
+import json
 from pathlib import Path
 from struct import unpack_from
 
@@ -28,8 +29,9 @@ for i in range(count):
     assert w==h and depth==32
     frames[w or 256]=ico[p:p+n]
 assert sorted(frames)==[16,20,24,32,40,48,64,96,128,256]
+version=json.loads(Path('src/version.json').read_bytes())['version']
 for path in [Path('build/Studio/QF Voice Studio.exe'),Path('build/Studio/Uninstall.exe'),
-             Path('dist/QF-Voice-Studio-0.1.0-Lite-x64.exe'),Path('dist/QF-Voice-Studio-0.1.0-Full-x64.exe')]:
+             Path(f'dist/QF-Voice-Studio-{version}-Lite-x64.exe'),Path(f'dist/QF-Voice-Studio-{version}-Full-x64.exe')]:
     handle=load(str(path.resolve()),None,2)
     assert handle,path
     try:

@@ -117,6 +117,8 @@ function frame(){
  if($('#engineBadge'))$('#engineBadge').innerHTML=pill((page==='api'?'引擎 ':'')+S.engine,ok);
  if($('#downloadState'))$('#downloadState').innerHTML=`<span>${esc(S.transfer.msg||'可校验已下载文件或修复缺失文件。')}</span> ${S.transfer.busy?`<progress value="${S.transfer.percent}" max="100"></progress> ${S.transfer.percent}%`:''}`;
  if($('#modelState'))$('#modelState').innerHTML=modelState();
+ if($('#runtimeNotice'))$('#runtimeNotice').hidden=S.runtime;
+ updateFrame();
  if(page==='engine'&&ok&&!$('#comfy'))draw();
  if(page==='home'&&$('#taskInfo'))$('#taskInfo').innerHTML=taskInfo();
  if(page==='queue'){
@@ -292,7 +294,7 @@ function appearance(){
 async function closeApp(quit=false){
  if($('dialog').open)finish('');
  if(dirty)await autosave();
- if(S.active||S.transfer.busy||S.service?.on||S.jobs.some(j=>j.state==='queued')){
+ if(S.active||S.transfer.busy||S.update.busy||S.service?.on||S.jobs.some(j=>j.state==='queued')){
   let v=quit?'ask':C.opts.closeMode||'ask';
   if(v==='ask'){
    v=await modal(S.service?.on?'本机 API 正在运行':'仍有任务在运行',(S.service?.on?'<p>收进托盘后，机器人和其他应用仍能调用。退出会停止服务并取消未完成的 API 请求。</p>':'')+check('remember','记住这次选择',false),[['tray','后台继续运行','primary'],['exit','保存进度并退出'],['','取消关闭']]);

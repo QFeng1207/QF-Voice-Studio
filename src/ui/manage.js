@@ -19,7 +19,7 @@ async function wizard(){
 }
 function settings(){
  return `<div class="container stack"><div class="spread wrap"><h2>设置与模型</h2><div class="row">${btn('wizard','配置向导','settings')}${btn('diagnose','检测环境','chip','primary')}</div></div>
- ${S.runtime?'':`<div class="notice warnbox">未检测到引擎环境，请先安装。 ${btn('runtime','安装运行环境','down','tiny')}</div>`}
+ <div id="runtimeNotice" class="notice warnbox" ${S.runtime?'hidden':''}>未检测到引擎环境，请先安装。 ${btn('runtime','安装运行环境','down','tiny')}</div>
  <div class="dashboard"><div class="box stack glass"><div class="spread"><h3>模型管理</h3><small>可用 ${sizes(S.free)}</small></div>
  <div class="row"><span class="ell grow" title="${esc(C.paths.models)}">${esc(C.paths.models)}</span>${btn('chooseModels','选择已有目录','folder','tiny')}</div>
  <div id="modelState">${modelState()}</div>
@@ -40,10 +40,12 @@ function settings(){
  ${field('输出命名模板 · 可用 {工程}、{类型}、{日期}、{序号}',`<input id="naming" value="${esc(C.opts.naming||'{工程}_{类型}_{日期}_{序号}')}">`)}
  ${field('本机端口 · 0 表示自动分配，重启生效',`<input id="port" type="number" min="0" max="65535" value="${Number(C.opts.port||0)}">`)}
  ${btn('prefs','保存命名与端口','','soft')}</div>
- <div class="box glass stack"><h3>关于 QF Voice Studio</h3><p>版本 ${esc(C.version)} · 本地开发版 · by <a target="_blank" href="https://github.com/QFeng1207">QFeng1207</a>　Windows x64 · NVIDIA</p>
+ <div class="box glass stack"><div class="spread wrap"><h3>关于 QF Voice Studio</h3>${btn('updates','版本与更新','refresh','soft')}</div>
+ <p>版本 ${esc(C.version)} · by <a target="_blank" href="https://github.com/QFeng1207">QFeng1207</a>　Windows x64 · NVIDIA</p>
+ <div class="notice" id="updateSummary" role="status">${esc(S.update.msg||'从 GitHub Releases 获取更新')}</div>
  <p>本版本使用 Breeze TTS 2、ComfyUI、Qwen3-ASR、FFmpeg 和 WebView2。生成和转录在本机完成。请先核对模型许可并取得参考录音的授权。</p>
  <p>仅供学习与技术交流，严禁商用。请勿处理或传播违法、侵权、违反公序良俗的内容。所处理内容的权利归原作者所有，使用者承担使用产生的责任。下载、安装或使用即表示已阅读并同意本声明，如不同意请停止使用。</p>
- <div class="row wrap">${btn('updates','版本与更新','refresh')}<a href="https://huggingface.co/drbaph/Breeze-TTS-2-comfyui" target="_blank">模型仓库</a><a href="https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE" target="_blank">模型许可</a></div></div></div>`
+ <div class="row wrap"><a href="https://github.com/${esc(C.repo)}/releases" target="_blank">版本下载</a><a href="https://huggingface.co/drbaph/Breeze-TTS-2-comfyui" target="_blank">模型仓库</a><a href="https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE" target="_blank">模型许可</a></div></div></div>`
 }
 function enginePage(){
  return `<div class="container stack"><div class="spread wrap"><div class="row">${pill(S.engine,S.engine==='已就绪')} ${btn('engineOp','启动','play','primary','start')}${btn('engineOp','停止','stop','','stop')}${btn('engineOp','释放显存','chip','','free')}</div><div class="row">${btn('reveal','工作流目录','folder','tiny',C.paths.workflows)}${btn('restore','恢复模板','refresh','tiny')}</div></div>
@@ -142,11 +144,14 @@ Object.assign(act,{
   if(await modal('环境检测',report.map(([name,ok,msg])=>`<div class="item">${pill(ok?'通过':'待处理',ok)}<b>${esc(name)}</b><span class="grow small" style="overflow-wrap:anywhere">${esc(msg)}</span></div>`).join(''),[['fix','修复运行环境','primary'],['','关闭']],true))act.runtime()
  },
  runtime:async()=>{
-  let release=await api('releases');
-  if(C.opts.repo&&!release.runtime)release=await api('releases',{check:true});
-  const v=await modal('安装运行环境','<p>选择配套的 QF-Runtime-win64.zip，或填写相同版本文件的 HTTPS 直链。程序会先核对 SHA-256，再解压安装。</p><input id="rtUrl" value="'+esc(release.runtime||'')+'" placeholder="https://…/QF-Runtime-win64.zip">',[['local','选择本地包','primary'],['url','从网址下载'],['','取消']]);if(!v)return;
-  let path=v==='local'?await pick('运行环境|*.zip'):$('#rtUrl').value.trim();if(path)await api('runtime',{path})
+  const v=await modal('安装运行环境',`<p>从 GitHub 下载与 v${esc(C.version)} 匹配的运行库，自动合并分卷并校验 SHA-256。下载约 ${sizes(C.runtimeBytes)}，模型权重另行选择。</p>
+  ${githubOption()}<details><summary>使用其他下载地址</summary><input id="rtUrl" aria-label="运行库 HTTPS 地址" placeholder="https://…/QF-Runtime-win64.zip">${btn('runtimeUrl','从网址下载','down','tiny')}</details>`,
+  [['github','自动下载并安装','primary'],['local','选择本地包'],['','取消']]);if(!v)return;
+  if(v==='github')await saveGithub();
+  const path=v==='github'?'github':v==='local'?await pick('运行环境|*.zip'):$('#rtUrl').value.trim();
+  if(path){await api('runtime',{path});await tick();$('#downloadState')?.scrollIntoView({block:'center'})}
  },
+ runtimeUrl:()=>{if(!/^https:\/\//i.test($('#rtUrl').value.trim()))return toast('请填写 HTTPS 下载直链');finish('url')},
  engineOp:async op=>{await api('engine',{op});S=await api('status');if(page==='engine')draw();toast(op==='start'?'正在启动引擎':op==='free'?'已请求释放本程序的闲置模型':'引擎已停止')},
  restore:async()=>{if(await modal('恢复内置工作流','<p>恢复前自动备份同名文件。刷新引擎页面后可重新打开。</p><select id="tpl">'+opt(Object.fromEntries(C.templates.map(x=>[x,x])))+'</select>')){await api('restore',{name:$('#tpl').value});toast('已恢复模板')}},
  jobOp:async v=>{
@@ -290,21 +295,72 @@ Object.assign(act,{
  }
 });
 
-act.updates=async()=>{
- const old=await api('releases');
- const choice=await modal('版本与更新',`<p>当前版本 ${esc(C.version)}。本机开发版没有绑定公开发布渠道。发布后可在此配置 GitHub Releases，更新过程不上传工程和音色。</p>
- ${field('发布仓库',`<input id="repo" placeholder="QFeng1207/仓库名称" value="${esc(C.opts.repo||'')}">`)}
- ${field('更新方式',`<select id="updateMode">${opt({check:'启动时检查',download:'自动下载，确认后安装',manual:'只手动检查'},C.opts.updates||'check')}</select>`)}
- <p>${esc(old.error|| (old.version?'可用版本 '+old.version:'仅使用作者确认的仓库。'))}</p>`,[['check','保存并检查','primary'],['save','仅保存'],['','关闭']]);
- if(!choice)return;
- const repo=$('#repo').value.trim();if(repo&&!/^QFeng1207\/[A-Za-z0-9_.-]+$/.test(repo))return toast('发布仓库需使用作者账号 QFeng1207');
- C=await api('settings',{opts:{repo,updates:$('#updateMode').value}});
- if(choice==='save'||!repo)return toast(repo?'更新设置已保存':'没有绑定公开发布仓库');
- const v=await api('releases',{check:true});
- if(v.error||!v.new||!v.asset)return toast(v.error||(!v.new?'当前是最新版本':'缺少可校验的安装包'));
- if(await modal('可用版本 '+v.version,`<p>${esc(v.notes)}</p><small>轻量更新包 · ${(v.asset.bytes/1e6).toFixed(1)} MB。验证后可在文件夹中打开安装向导，原版程序会备份。</small>`,[['download','下载或定位更新','primary'],['','关闭']])){
-  const file=await api('update');if(file)act.reveal(file);else toast('下载中，请在模型管理下查看进度，完成后再次选择定位更新')
+function githubOption(){
+ return '<div class="stack">'+check('githubAuth','使用本机 GitHub 授权',C.opts.githubAuth!==false)+'<small>私有测试仓库需要此授权。通过 Git for Windows 读取已登录账号的授权，仅发送到 GitHub 官方 API，不写入设置。仓库公开后可关闭。</small></div>'
+}
+async function saveGithub(opts={}){
+ const githubAuth=$('#githubAuth').checked;
+ if(githubAuth!==!!C.opts.githubAuth||Object.keys(opts).length)C=await api('settings',{opts:{...opts,githubAuth}})
+}
+let seenUpdate='';
+function updateFrame(){
+ const u=S.update;
+ const summary=u.msg||'从 GitHub Releases 获取更新';
+ const text=summary+(u.busy&&u.percent?' · '+u.percent+'%':'');
+ if($('#updateSummary'))$('#updateSummary').textContent=text;
+ const settingsButton=$('nav [data-v=settings]');
+ if(settingsButton){
+  settingsButton.classList.toggle('new-version',u.new);
+  settingsButton.title=u.new?'设置 · 有新版本 '+u.version:'设置'
  }
+ if(u.new&&!u.busy&&!$('dialog').open&&seenUpdate!==u.version+u.state+u.ready){
+  seenUpdate=u.version+u.state+u.ready;
+  toast(u.ready?'新版 '+u.version+' 已就绪，可在设置中安装':u.state==='failed'?u.msg:'发现新版 '+u.version+'，可在设置中查看')
+ }
+ if(!$('dialog[open] #updateStatus'))return;
+ const status=$('#updateStatus');
+ const label=u.busy&&u.percent?'下载更新 · '+u.percent+'%':summary;
+ if(status.textContent!==label)status.textContent=label;
+ $('#updateBar').hidden=!u.busy;
+ if(u.percent)$('#updateBar').value=u.percent;else $('#updateBar').removeAttribute('value');
+ $('#updateNotes').textContent=u.new?u.notes:'';
+ $('#releaseNotes').hidden=!u.new||!u.notes;
+ $('#versionLabel').textContent='当前版本 '+C.version+(u.new?'　新版本 '+u.version+(u.size?' · '+(u.size/1e6).toFixed(1)+' MB':''):'');
+ $('#updateMode').disabled=$('#githubAuth').disabled=u.busy;
+ const buttons=$('#versionActions');
+ const changed=[u.busy,u.ready,!!u.size,u.new,u.state].join();
+ if(buttons.dataset.state===changed)return;
+ buttons.dataset.state=changed;
+ buttons.innerHTML=u.busy?btn('pauseUpdate','暂停下载','stop','tiny'):
+ (u.ready?btn('installUpdate',u.installed?'安装并重启':'打开安装向导','down','primary')+btn('showUpdate','打开文件夹','folder','tiny'):
+ u.new&&u.size?btn('getUpdate',u.state==='paused'?'继续下载':'下载更新','down','primary'):'')+
+ btn('checkUpdate','检查更新','refresh',u.new?'tiny':'primary')+btn('saveUpdate','保存设置','save','tiny')
+}
+act.updates=async()=>{
+ S.update=await api('releases');
+ const close=modal('版本与更新',`<div class="spread wrap"><b id="versionLabel"></b><a href="https://github.com/${esc(C.repo)}/releases" target="_blank">GitHub Releases</a></div>
+ <div class="notice stack"><span id="updateStatus" role="status"></span><progress aria-label="更新下载进度" id="updateBar" max="100"></progress></div>
+ <details id="releaseNotes"><summary>更新说明</summary><p id="updateNotes" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></details>
+ ${field('更新方式',`<select id="updateMode">${opt({download:'启动时自动检查并下载，安装前确认',check:'启动时仅检查',manual:'只手动检查'},C.opts.updates||'download')}</select>`)}
+ ${githubOption()}<div id="versionActions" class="row wrap"></div>`,[['','关闭']]);
+ updateFrame();await close
+};
+act.saveUpdate=async()=>{await saveGithub({updates:$('#updateMode').value});toast('更新设置已保存')};
+act.checkUpdate=async()=>{
+ await saveGithub({updates:$('#updateMode').value});
+ S.update=await api('releases',{check:true});updateFrame()
+};
+act.getUpdate=async()=>{await saveGithub({updates:$('#updateMode').value});S.update=await api('update');updateFrame()};
+act.pauseUpdate=async()=>{await api('pauseUpdate');toast('正在暂停…')};
+act.showUpdate=async()=>act.reveal(await api('revealUpdate'));
+act.installUpdate=async()=>{
+ const u=S.update;
+ if(!u.ready)return;
+ const ok=await modal('安装版本 '+u.version,`<p>${u.installed?'确认后将备份工程并退出工作室。安装程序会检查新版，保留原安装目录备份和现有引擎，完成后重新启动。':'当前程序从开发目录运行。确认后将退出工作室并打开独立安装向导，开发目录会保留。'}</p><p>如有正在运行的任务、下载或 API 服务，请先暂停或停止。</p>`,[['yes',u.installed?'确认安装并重启':'打开安装向导','primary'],['','取消']]);
+ if(!ok)return;
+ if(dirty)await autosave();
+ if(dirty)return toast('工程仍有未备份的修改，请先保存');
+ await api('installUpdate')
 };
 
 act.detect=async()=>{

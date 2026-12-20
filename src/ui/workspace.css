@@ -233,6 +233,11 @@ main>.workspace,.transport{max-width:1840px;margin:auto}
  header h1{font-size:15px}
  #head{gap:0}
 }
+aside button.new-version span::after{content:"";display:inline-block;width:7px;height:7px;margin-left:9px;vertical-align:middle;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px var(--wash)}
+#updateBar{width:100%}
+#versionActions{gap:8px}
+#releaseNotes summary,details:has(#rtUrl) summary{cursor:pointer;color:var(--blue)}
+#rtUrl{margin:10px 0}
 @media(forced-colors:active){
  .formats input:checked+span,.edit-mode span,.moods button[aria-pressed=true],.transport [aria-pressed=true]{outline:2px solid Highlight}
  #peaks i,.wave-track::after,.wave-track::before{forced-color-adjust:none;background:GrayText}

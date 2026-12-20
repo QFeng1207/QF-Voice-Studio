@@ -1,8 +1,9 @@
 """Create a source and verification archive without model or profile directories."""
 from pathlib import Path
-import zipfile
+import json,zipfile
 root=Path(__file__).resolve().parents[1]
-out=root/'dist/QF-Voice-Studio-0.1.0-Sources.zip'
+version=json.loads((root/'src/version.json').read_bytes())['version']
+out=root/f'dist/QF-Voice-Studio-{version}-Sources.zip'
 out.parent.mkdir(exist_ok=True)
 paths={root/n for n in ('.gitignore','README.md','README.zh-CN.md','docs/assets/studio.png','docs/assets/letter.wav')}
 for name in ('README.local.md','验收记录.md','PROGRESS.md','vendor/webview.zip','dist/SHA256SUMS.txt'):

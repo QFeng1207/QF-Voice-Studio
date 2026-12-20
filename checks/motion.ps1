@@ -1,9 +1,9 @@
 # Compile a test-only desktop shell against the actual local UI and worker.
-param([switch]$Revision,[string]$Models='',[switch]$Service,[switch]$Workspace)
+param([switch]$Revision,[string]$Models='',[switch]$Service,[switch]$Workspace,[switch]$Updates)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
-if($Service -or $Workspace){$Revision=$true}
-$area=if($Workspace){'workstation'}elseif($Service){'astrbot'}elseif($Revision){'rev2'}else{'motion'}
+if($Service -or $Workspace -or $Updates){$Revision=$true}
+$area=if($Updates){'updates'}elseif($Workspace){'workstation'}elseif($Service){'astrbot'}elseif($Revision){'rev2'}else{'motion'}
 $profile=if($Revision){'qa-'+(Get-Date -Format 'yyyyMMdd-HHmmss')}else{'proof'}
 $stage=New-Item -Path "build\$area\$profile" -ItemType Directory -Force
 $dir=$stage.Parent.FullName
@@ -26,6 +26,7 @@ if ($Revision) {
     # Only the native file dialog is stubbed. WebView, storage, engine and decoder are real.
     $hostCode=$hostCode.Replace('if(cmd=="@folder"){','if(cmd=="@pick"){result=TestWave();}else if(cmd=="@folder"){')
     if($Workspace){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("workstation.js");')}
+    if($Updates){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("updates_ui.js");')}
     if($Service){
         $hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("service_ui.js");')
         $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
