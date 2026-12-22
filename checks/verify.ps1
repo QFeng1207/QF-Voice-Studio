@@ -20,7 +20,7 @@ foreach ($index in 1,0) {
     $proc.WaitForExit()
     if ($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$target\QF Voice Studio.exe")){throw "解包失败 $v"}
     Write-Output "PASS $v extraction"
-    foreach($name in @('QF Voice Studio.exe','studio.ico','Uninstall.exe','studio.py','audio.py','speech_api.py','qf_link.py','astrbot_plugin_qf_voice.zip','ui\index.html','ui\studio.js','ui\create.js','ui\manage.js','ui\speech.js','ui\studio.css','ui\workspace.css','ui\player.js','ui\brand.png','ui\chooser.js','ui\casting.js','ui\chooser.css','ui\pinyin-pro.js','ui\pinyin-pro-LICENSE.txt')){
+    foreach($name in @('QF Voice Studio.exe','studio.ico','Uninstall.exe','studio.py','audio.py','community.py','community.json','ui\community.js','ui\community.css','speech_api.py','qf_link.py','astrbot_plugin_qf_voice.zip','ui\index.html','ui\studio.js','ui\create.js','ui\manage.js','ui\speech.js','ui\studio.css','ui\workspace.css','ui\player.js','ui\brand.png','ui\chooser.js','ui\casting.js','ui\chooser.css','ui\pinyin-pro.js','ui\pinyin-pro-LICENSE.txt')){
         if((Get-FileHash -LiteralPath "$target\$name").Hash -ne (Get-FileHash -LiteralPath "$w\build\Studio\$name").Hash){throw "内容不匹配 $v $name"}
     }
     Write-Output "PASS $v matches local EXE, uninstaller, icon, worker and UI"
@@ -35,8 +35,8 @@ foreach ($index in 1,0) {
     $p=Start-Process -FilePath "$target\QF Voice Studio.exe" -ArgumentList $arguments -WorkingDirectory $target -WindowStyle Hidden -PassThru
     if(!$p.WaitForExit(310000)){throw "测试超时 $v"}
     if($p.ExitCode -or !(Test-Path -LiteralPath "$target\proof\passed.txt")){throw "实际程序未通过自检 $v"}
-    if((Get-Content -LiteralPath "$target\proof\pages.txt").Count -ne 10){throw '页面数量错误'}
-    Write-Output "PASS $v WebView2 and 10 pages"
+    if((Get-Content -LiteralPath "$target\proof\pages.txt").Count -ne 11){throw '页面数量错误'}
+    Write-Output "PASS $v WebView2 and 11 pages"
     if($v -eq 'Full'){
         Get-Content -LiteralPath "$target\proof\exercise.log" -Tail 2
         Get-Content -LiteralPath "$target\proof\engine-ui.txt" | Select-Object -First 1

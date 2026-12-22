@@ -35,7 +35,7 @@ const check=(id,label,v)=>`<label><input id="${id}" type="checkbox" ${v?'checked
 const empty=(i,t)=>`<div class="empty">${ico(i)}${t}</div>`;
 const pill=(t,ok)=>`<span class="pill ${ok?'ok':'warn'}">${esc(t)}</span>`;
 const mediaFilter='音频|*.wav;*.mp3;*.flac;*.m4a;*.ogg;*.aac;*.opus';
-const pages={home:'首页',clone:'克隆配音',voices:'音色管理',design:'声音设计',multi:'多角色配音',srt:'SRT 字幕配音',queue:'队列详情',api:'API 服务',engine:'引擎',settings:'设置'};
+const pages={home:'首页',clone:'克隆配音',voices:'音色管理',community:'音色社区',design:'声音设计',multi:'多角色配音',srt:'SRT 字幕配音',queue:'队列详情',api:'API 服务',engine:'引擎',settings:'设置'};
 const modes={advanced:'高级克隆',basic:'基础克隆',multi:'多角色配音',srt:'字幕配音',design:'声音设计',asr:'音色转录'};
 const apiPending=new Map(), act={};
 let seq=0, C, S, page='home',timer,dirty=false,doc,path='',lastJobs='',modalEnd,selectedJob=0,working=false;
@@ -252,21 +252,22 @@ function draw(){
  $('#pageName').textContent=pages[page];
  $('#project').innerHTML=isEditor()?`<input id="pname" aria-label="工程名" value="${esc(doc.name)}" title="点击修改工程名"><small id="saved" title="${esc(path)}">${dirty?'尚未保存':path?'已保存':'本地工程'}</small>`:'';
  $('#head').innerHTML=isEditor()?btn('new','新建','plus','link')+btn('open','打开','folder','link')+btn('save','保存','save','link')+btn('saveAs','另存为','file','link')+btn('export','导出','down','primary'):`<span id="engineBadge">${pill((page==='api'?'引擎 ':'')+S.engine,S.engine==='已就绪')}</span>${btn('nav','音色库','voices','', 'voices')}`;
- $('main').innerHTML=page==='home'?home():isEditor()?editor():page==='queue'?queue():page==='api'?speechPage():page==='settings'?settings():page==='engine'?enginePage():voices();
+ $('main').innerHTML=page==='community'?communityPage():page==='home'?home():isEditor()?editor():page==='queue'?queue():page==='api'?speechPage():page==='settings'?settings():page==='engine'?enginePage():voices();
  if(isEditor())editorInit();if(page==='voices')voicesInit();if(page==='queue')queueInit();if(page==='api')speechInit();
  renderPlayer();
  trackLight()
 }
 Object.assign(act,{
  nav,reveal:path=>api('@reveal',{path}),
- play:async file=>{
+ play:async (file,label)=>{
+   const title=typeof label==='string'?label:last(file);
   const url=await api('@media',{path:file});
   if(C.opts.bottomPlayer===false){
    if($('dialog').open)return toast('有新的试听音频，请关闭当前窗口后到对应页面试听');
-   modal('试听',`<p class="ell">${esc(last(file))}</p><audio id="temporaryAudio" controls src="${esc(url)}"></audio>`,[['','关闭']]);
+   modal('试听',`<p class="ell">${esc(title)}</p><audio id="temporaryAudio" controls src="${esc(url)}"></audio>`,[['','关闭']]);
    return $('#temporaryAudio').play().catch(e=>{if(e.name!=='AbortError')throw e})
   }
-  $('#playing').hidden=false;$('#playing').innerHTML=`<div class="spread">${ico('sound')}<strong class="ell grow">${esc(last(file))}</strong><audio controls autoplay src="${esc(url)}"></audio>${btn('stopAudio','关闭','close','link small')}</div>`
+  $('#playing').hidden=false;$('#playing').innerHTML=`<div class="spread">${ico('sound')}<strong class="ell grow">${esc(title)}</strong><audio controls autoplay src="${esc(url)}"></audio>${btn('stopAudio','关闭','close','link small')}</div>`
  },
  stopAudio(){ $('#playing').innerHTML='';$('#playing').hidden=true },
  logs:async()=>modal('运行日志与终端',`<pre>${esc(await api('logs')||'尚无日志。')}</pre>${btn('reveal','查看日志目录','folder','',C.paths.logs)}`,[['','关闭']],true),

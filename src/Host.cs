@@ -330,6 +330,8 @@ class StudioWindow:Form {
         info.RedirectStandardInput=info.RedirectStandardOutput=info.RedirectStandardError=true;
         info.StandardOutputEncoding=info.StandardErrorEncoding=new UTF8Encoding(false);
         info.EnvironmentVariables["PYTHONUTF8"]="1";
+        // Keep the desktop worker's BLAS footprint small. Model inference runs in its own process.
+        info.EnvironmentVariables["OPENBLAS_NUM_THREADS"]="1";
         // The pipe has no server port. Use UTF-8 in both directions.
         
         backend=new Process{StartInfo=info};
@@ -350,7 +352,7 @@ class StudioWindow:Form {
     async Task Proof(){
         await Task.Delay(650);
         File.WriteAllText(Path.Combine(profile,"pages.txt"),"");
-        foreach(string page in new[]{"home","clone","voices","design","multi","srt","queue","api","engine","settings"}){
+        foreach(string page in new[]{"home","clone","voices","community","design","multi","srt","queue","api","engine","settings"}){
             await view.ExecuteScriptAsync("document.querySelector('dialog[open]')?.close();nav('"+page+"')");
             await Task.Delay(350);
             var report=await view.ExecuteScriptAsync("JSON.stringify([document.querySelector('main').innerText.slice(0,140),document.body.scrollWidth,innerWidth,window.faults])");

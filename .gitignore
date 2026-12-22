@@ -21,6 +21,8 @@
 *.qfvz
 *.qf.part
 settings.json
+community-accounts.json
+*.dpapi
 astrbot-link.json
 local-models.path
 /QF Voice Studio Data/

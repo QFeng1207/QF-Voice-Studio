@@ -43,7 +43,7 @@ def rejected(fn):
 
 def exercise(root):
     cfg=root/'settings.json'
-    studio.write(cfg,dict(boot='manual',updates='manual',setup=True,root=str(root)))
+    studio.write(cfg,dict(boot='manual',updates='manual',setup=True,githubAuth=False,root=str(root)))
     version=assets.VERSION.rsplit('.',1)[0]+'.'+str(int(assets.VERSION.split('.')[-1])+1)
     name=f'QF-Voice-Studio-{version}-Lite-x64.exe'
     data=b'test fixture, never execute'*100
@@ -95,9 +95,9 @@ def exercise(root):
             z.writestr('python_embeded/python.exe',b'fixture')
             z.writestr('ComfyUI/main.py',b'fixture')
         raw=archive.getvalue()
-        rt=assets.RUNTIME=dict(bytes=len(raw),name='QF-Runtime-win64.zip',sha=hashlib.sha256(raw).hexdigest())
-        parts=[asset(rt['name']+f'.{i:03}',part,assets.VERSION) for i,part in enumerate((raw[:50],raw[50:]),1)]
-        release.update(tag_name='v'+assets.VERSION,assets=parts[:1])
+        rt=assets.RUNTIME=dict(bytes=len(raw),name='QF-Runtime-win64.zip',sha=hashlib.sha256(raw).hexdigest(),release='0.1.1')
+        parts=[asset(rt['name']+f'.{i:03}',part,rt['release']) for i,part in enumerate((raw[:50],raw[50:]),1)]
+        release.update(tag_name='v'+rt['release'],assets=parts[:1])
         rejected(lambda:assets.latest(current=True))
         release.update(assets=parts[::-1])
         joined=root/(rt['name']+'.'+rt['sha'][:12]+'.joining')
@@ -106,6 +106,7 @@ def exercise(root):
         assets.APP=root
         t=assets.Transfer()
         t.runtime('github',root)
+        assert requests[0].full_url.endswith('/tags/v'+rt['release'])
         assert len(requests)==2 and requests[-1].full_url.endswith('.002')
         assert (root/rt['name']).read_bytes()==raw and (root/'engine/ComfyUI/main.py').is_file()
         assert not list(root.glob('engine.pending-*'))

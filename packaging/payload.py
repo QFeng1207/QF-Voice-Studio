@@ -31,11 +31,18 @@ def payload():
             n=p.relative_to(app).as_posix()
             if not p.is_file() or '__pycache__' in n or n=='Splitter-LICENSE' and p.stat().st_size==0:continue
             if '/' not in n and n!=archive_name and p.suffix.lower() not in {'.py','.dll','.json','.txt','.exe','.ico'}:continue
-            assert p.suffix.lower() not in ('.safetensors','.gguf','.mp3','.wav','.flac','.db','.sqlite','.pt','.pth')
+            if p.name.lower() in ('community-accounts.json','settings.json') or p.suffix.lower()=='.dpapi':
+                raise ValueError('Private profile data in build: '+n)
+            if p.suffix.lower()=='.wav':raise ValueError('Unexpected recording: '+n)
+            assert p.suffix.lower() not in ('.safetensors','.gguf','.mp3','.flac','.db','.sqlite','.pt','.pth')
             if n.startswith('ffmpeg/') and not n.startswith('ffmpeg/bin/') and p.suffix not in ('.txt','.md'):continue
             names.append(n)
             z.write(p,n)
         assert all(n in names for n in ['QF Voice Studio.exe','studio.py','assets.py','py/python.exe','engine.py','ffmpeg/bin/ffmpeg.exe','Uninstall.exe','speech_api.py','qf_link.py',archive_name])
+        assert all(n in names for n in ['community.py','community.json','ui/community.js','ui/community.css'])
+        config=json.loads((app/'community.json').read_bytes())
+        if set(config)!={'url','publishable'} or not config['publishable'].startswith('sb_publishable_'):
+            raise ValueError('Only a publishable community key can be packaged')
         z.writestr('qf-install.json',json.dumps({'name':'QF Voice Studio','version':version,'files':names}))
     print('client',len(names),(build/'client.zip').stat().st_size)
 def full():

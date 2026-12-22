@@ -4,6 +4,7 @@ import psutil
 import audio,assets
 from engine import Engine,APP,run,gpu,NODES
 from speech_api import SpeechService
+from community import Community, GAMES
 
 def uid():return uuid.uuid4().hex
 def dump(x):return json.dumps(x,ensure_ascii=False,allow_nan=False)
@@ -129,6 +130,8 @@ class Studio:
         for p in (APP/'templates').glob('*.json'):
             if not (self.templates/p.name).exists():shutil.copyfile(p,self.templates/p.name)
         self.speech=SpeechService(self,read,write)
+        self.community=Community(self)
+        self.community.portraits(self.lib['roles'])
         self.worker_thread=threading.Thread(target=self.worker,daemon=True)
         self.worker_thread.start()
         background(self.monitor)
@@ -210,6 +213,8 @@ class Studio:
             return self.db.execute(f'DELETE FROM jobs WHERE {HISTORY} AND id IN (SELECT value FROM json_each(?))',(dump(ids),)).rowcount
     def snapshot(self,ref):
         role=next((r for r in self.lib['roles'] if r['id']==ref['role']),None)
+        # Keep archived recordings independent, but save the latest name of a linked sample.
+        ref=next((s for s in self.lib['samples'] if s['id']==ref['id'] and s['file']==ref['file'] and s['text']==ref['text']),ref)
         return dict(ref,roleName=role['name'],groupName=role['group']) if role else dict(ref)
     def save(self,doc,path='',portable=False,auto=False):
         if doc['mode']!='design' and doc.get('voice'):
@@ -267,6 +272,50 @@ class Studio:
         if not text and self.opts.get('autoASR',True) and assets.inventory(self.paths['models'])['asr']['ok'] and self.engine.py.exists():
             self.transcribe(ident)
         return item
+    def import_community(self,pack,files):
+        # Commit the entire set at once. Never overwrite the default of an existing character.
+        with self.lock:
+            if self.exit:raise ValueError('工作室正在关闭')
+            lib=copy.deepcopy(self.lib)
+            role=next((r for r in lib['roles'] if r.get('community_id')==pack['id']),None)
+            if not role:
+                names={r['name'] for r in lib['roles']}
+                name=pack['role_name']
+                if name in names:
+                    base=name+' · '+pack['author_name']
+                    name=base
+                    i=2
+                    while name in names:
+                        name=base+' '+str(i)
+                        i+=1
+                game=pack.get('game_name','')
+                if game not in ('',*GAMES):raise ValueError('未知游戏分组，请更新客户端')
+                role=dict(id=uid(),name=name,group=game or '社区下载',default='',fav=False,avatar=pack.get('avatar',''),
+                          note=pack['author_name']+(' · 仅个人非商用' if pack['state']=='local' else ' · 社区音色'),community_id=pack['id'],
+                          community_game=game,community_author=pack['author_name'])
+                lib['roles'].append(role)
+                if role['group'] not in lib['groups']:lib['groups'].append(role['group'])
+            created=[]
+            try:
+                for clip,pcm in files:
+                    sample=next((s for s in lib['samples'] if s.get('community_sample')==clip['id'] and s['role']==role['id']),None)
+                    if sample and Path(sample['file']).is_file():continue
+                    path=self.paths['voices']/(uid()+'.wav')
+                    created.append(path)
+                    audio.wavefile(path,pcm)
+                    if not sample:
+                        sample=dict(id=uid(),role=role['id'],name=clip['label'],text=clip['transcript'],
+                                    time=timestamp(),used=0,community_sample=clip['id'])
+                        lib['samples'].append(sample)
+                    sample.update(file=str(path),size=path.stat().st_size)
+                    if not role.get('default'):role['default']=sample['id']
+                if created:
+                    write(self.library,lib)
+                    self.lib=lib
+            except Exception:
+                for p in created:p.unlink(missing_ok=True)
+                raise
+            return dict(name=role['name'],added=len(created))
     def edit_sample(self,id,name=None,text=None,file='',default=False,remove=False,tags=None):
         with self.lock:
             lib=copy.deepcopy(self.lib)
@@ -279,9 +328,13 @@ class Studio:
                     role['default']=next((s['id'] for s in lib['samples'] if s['role']==role['id']),'')
             else:
                 if name is not None:
-                    if not name.strip():raise ValueError('请填写样本名')
-                    if name.strip()!=item['name']:item['customName']=True
-                    item['name']=name.strip()
+                    name=name.strip()
+                    if not name:raise ValueError('请填写样本名')
+                    if name!=item['name']:
+                        original=item.setdefault('originalName',item['name'])
+                        if name!=original and len(name)>80:raise ValueError('参考音色名称最多 80 个字')
+                        item['name']=name
+                        item['customName']=name!=original
                 if file:
                     # Queued jobs and saved projects keep their original recordings.
                     dest=self.paths['voices']/(uid()+'.wav')
@@ -466,6 +519,7 @@ class Studio:
         db=self.db
         e=self.engine
         if cmd=='status':return self.status(**a)
+        if cmd=='community':return self.community.call(a)
         if cmd=='speechConfig':return self.speech.settings()
         if cmd=='speechControl':return self.speech.update(a['op'],a.get('data',{}))
         if cmd=='historyIds':return [r[0] for r in db.execute(f'SELECT id FROM jobs WHERE {HISTORY}')]
@@ -518,9 +572,23 @@ class Studio:
         if cmd=='add':
             with self.lock:return self.add(**a)
         if cmd=='editSample':return self.edit_sample(**a)
+        if cmd=='removeRole':
+            with self.lock:
+                rid=a['id']
+                roles=[r for r in self.lib['roles'] if r['id']!=rid]
+                if len(roles)==len(self.lib['roles']):raise ValueError('角色已移除，请刷新音色库')
+                if {s['id'] for s in self.lib['samples'] if s['role']==rid}!=set(a['samples']):
+                    raise ValueError('角色样本已变更，请刷新音色库后重新确认')
+                # Saved projects and queued jobs still reference these recordings.
+                lib=dict(self.lib,roles=roles,samples=[s for s in self.lib['samples'] if s['role']!=rid])
+                write(self.library,lib)
+                self.lib=lib
+                return lib
         if cmd=='transcribe':return self.transcribe(a['id'])
         if cmd=='library':
             with self.lock:
+                if {r['id'] for r in a['lib']['roles']}!={r['id'] for r in self.lib['roles']}:
+                    raise ValueError('角色列表已变更，请刷新音色库后重试')
                 lib=dict(a['lib'],samples=self.lib['samples'])
                 write(self.library,lib)
                 self.lib=lib
@@ -597,15 +665,30 @@ if __name__=='__main__':
     sys.stdin.reconfigure(encoding='utf8')
     sys.stdout.reconfigure(encoding='utf8')
     studio=Studio(sys.argv[1],check_updates='--updates' in sys.argv[2:])
+    from concurrent.futures import ThreadPoolExecutor
+    output=threading.Lock()
+    def respond(msg):
+        try:
+            data=studio.call(msg['cmd'],msg.get('args',{}))
+            reply=dict(installer=data,id=msg['id']) if msg['cmd']=='installUpdate' else dict(id=msg['id'],data=data)
+        except Exception as ex:
+            logging.exception('命令 %s',msg['cmd'])
+            reply=dict(id=msg['id'],error=str(ex) or type(ex).__name__)
+        with output:print(dump(reply),flush=True)
+    # Serialize account changes and cloud transfers without stalling local editing and playback.
+    network=ThreadPoolExecutor(max_workers=1)
+    portraits=ThreadPoolExecutor(max_workers=3)
     try:
         for line in sys.stdin:
             msg=json.loads(line)
-            try:
-                data=studio.call(msg['cmd'],msg.get('args',{}))
-                reply=dict(installer=data,id=msg['id']) if msg['cmd']=='installUpdate' else dict(id=msg['id'],data=data)
-            except Exception as ex:
-                logging.exception('命令 %s',msg['cmd'])
-                reply=dict(id=msg['id'],error=str(ex) or type(ex).__name__)
-            print(dump(reply),flush=True)
+            args=msg.get('args') or {}
+            local=isinstance(args,dict) and (args.get('op')=='status' or
+                (args.get('scope')=='local' and args.get('op') in ('list','play','download')))
+            if msg['cmd']=='community' and args.get('op')=='portrait':portraits.submit(respond,msg)
+            elif msg['cmd']=='community' and not local:network.submit(respond,msg)
+            else:respond(msg)
             if studio.exit:break
-    finally:studio.close()
+    finally:
+        network.shutdown(wait=False,cancel_futures=True)
+        portraits.shutdown(wait=False,cancel_futures=True)
+        studio.close()

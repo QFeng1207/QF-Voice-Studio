@@ -17,20 +17,22 @@ function shortName(r){
  const tail=r.name.startsWith(r.group)?r.name.slice(r.group.length):'';
  return (/^[\s_-]/.test(tail)&&tail.replace(/^[\s_-]+/,''))||r.name
 }
+function linkedVoice(s){
+ return C.lib.samples.find(x=>x.id===s.id&&x.file===s.file&&x.text===s.text)
+}
 function voiceParts(s){
+ s=linkedVoice(s)||s;
  const role=C.lib.roles.find(r=>r.id===s.role)||{name:s.roleName||'工程音色',group:s.groupName||'未分组'};
- let name=s.name;
- if(!s.customName&&(name===role.name||name===shortName(role))){
+ const original=s.originalName??s.name;
+ let fallback=original;
+ if(original===role.name||original===shortName(role)){
   const index=roleSamples(role).findIndex(x=>x.id===s.id);
-  name='参考音色 '+Math.max(1,index+1)
+  fallback='参考音色 '+Math.max(1,index+1)
  }
- return {role,group:role.group,name:shortName(role),label:name}
+ return {role,group:role.group,name:shortName(role),label:s.customName?s.name:fallback,original,fallback}
 }
 function voiceLabel(s){const v=voiceParts(s);return [v.group,v.name,v.label].join(' - ')}
-function savedVoice(s){
- const current=C.lib.samples.find(x=>x.id===s.id);
- return !current||current.file!==s.file||current.text!==s.text
-}
+function savedVoice(s){return !linkedVoice(s)}
 function selectedVoice(row){
  const id=row?row.voice:doc.voice,ref=row?.sample;
  if(ref&&ref.id===id)return ref;
@@ -57,8 +59,13 @@ function voiceCard(){
  <div class="row">${s&&v.role.id?btn('pinVoice',v.role.fav?'已收藏':'收藏','star','link small',v.role.id):''}
  ${s?btn('chooseRef','更换','refresh','link small','quick'):btn('nav','管理音色','voices','link small','voices')}</div></div>
  <div class="voice-tile ${s?'loaded':''}">
- <button class="voice-face" data-do="chooseRef" title="${s?esc(voiceLabel(s)):'选择音色'}">
- <span class="card-face">${s?`${avatar(v.role)}<span class="grow"><b class="ell">${esc(v.name)}</b><small class="ell">${esc(v.group)} · ${esc(v.label)}${savedVoice(s)?'（工程内）':''}</small></span>`:`<span class="voice-plus">${ico('plus')}</span><span class="grow"><b>${doc.voice?'重新选择音色':'选择音色'}</b><small class="ell">${doc.voice?'原音色已移除':'按角色、分组或标签查找'}</small></span>${ico('arrow')}`}</span></button>
+ ${s?`<div class="voice-face" data-do="chooseRef" title="${esc(voiceLabel(s))}">
+ <div class="card-face">${avatar(v.role)}<div class="grow">
+ <button type="button" class="link ref-person ell" aria-label="更换音色，当前角色为${esc(v.name)}">${esc(v.name)}</button>
+ <small class="ref-caption"><span class="ell">${esc(v.group)}</span> ·
+ <button type="button" class="link ref-name" data-do="renameRef" title="修改参考音色名称" aria-label="修改参考音色名称，当前为${esc(v.label)}"><span class="ell">${esc(v.label)}</span>${ico('edit')}</button>${savedVoice(s)?'（工程内）':''}</small>
+ </div></div></div>`:`<button class="voice-face" data-do="chooseRef" title="选择音色">
+ <span class="card-face"><span class="voice-plus">${ico('plus')}</span><span class="grow"><b>${doc.voice?'重新选择音色':'选择音色'}</b><small class="ell">${doc.voice?'原音色已移除':'按角色、分组或标签查找'}</small></span>${ico('arrow')}</span></button>`}
  ${s?`<div class="voice-preview"><div id="refWave" class="voice-wave"></div><small id="refSeconds">…</small><audio hidden id="refPlayer"></audio></div>
  <button type="button" class="audition" data-do="audition" data-v="ref" title="试听" aria-label="试听">${ico('play')}</button>`:''}</div></section>`
 }
@@ -271,6 +278,29 @@ async function chooseVoice(initial,title='选择音色',quick=false){
  if(answer==='pick')return chooseOnClose
 }
 Object.assign(act,{
+ renameRef:async()=>{
+  const s=selectedVoice(),v=voiceParts(s),archived=savedVoice(s);
+  const pending=modal('修改参考音色名称',`<p>${esc(v.group)} · ${esc(v.name)}</p>
+   ${field('样本名称',`<input id="refName" autofocus maxlength="80" value="${esc(v.label)}" placeholder="例如：温柔、开心、低声旁白">`)}
+   <div class="spread wrap"><small>可按情感或语气命名，不会改变合成效果。</small><button id="resetRefName" class="link small">恢复默认</button></div>
+   <small>${archived?'这条录音仅保存在工程内，改名只对当前工程生效。':'名称将同步到本地音色库，不会修改角色名。'}</small>`,[['','取消'],['save','保存','primary']]);
+  const input=$('#refName'),save=$('[data-modal="save"]');
+  input.select();
+  input.oninput=()=>{save.disabled=!input.value.trim()};
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();save.click()}};
+  $('#resetRefName').onclick=()=>{input.value=v.fallback;input.oninput();input.select()};
+  if(await pending!=='save')return;
+  const label=input.value.trim();
+  if(label===v.label)return;
+  const name=label===v.fallback?v.original:label;
+  if(archived){
+   for(const ref of [doc.reference,...doc.rows.map(r=>r.sample)]){
+    if(ref?.id===s.id&&ref.file===s.file&&ref.text===s.text)Object.assign(ref,{name,originalName:v.original,customName:name!==v.original})
+   }
+   change();draw()
+  }else await updateSample(s.id,{name});
+  $('.ref-name')?.focus({preventScroll:true});toast('参考音色名称已更新')
+ },
  audition:()=>startAudition('ref',selectedVoice()),
  pinVoice:async(id,button)=>{
   const r=C.lib.roles.find(x=>x.id===id);if(!r)return;

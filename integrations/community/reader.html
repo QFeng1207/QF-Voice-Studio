@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src @@URL@@; base-uri 'none'; form-action 'none'">
+<title>云端音色社区 · QF Voice Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;color:#212f54;min-height:100vh;background:radial-gradient(ellipse at 0 0,#dcf2ff,transparent 62%),radial-gradient(ellipse at 100% 100%,#e2defc,transparent 75%),#f0f4fe}
+main{max-width:1220px;padding:0 26px 22px;margin:auto}header,.filters,.row,.head,header strong,.tabs,.controls,.line{display:flex;align-items:center;gap:10px}header,.line{justify-content:space-between}header{height:82px}header strong{font-size:20px;letter-spacing:-.6px}header img{width:43px}small,footer,#count,.note{font-size:13px;color:#596989}
+button,input,select,.btn{font:inherit;border-radius:12px;border:1px solid #dbe3fa;padding:9px 15px;background:#ffffffcd;color:inherit}button,.btn{cursor:pointer;transition:background .16s,box-shadow .16s;text-decoration:none;text-align:center;font-weight:550}button:hover,.btn:hover{background:#e9edff;box-shadow:0 4px 12px #434dc212}button:disabled{cursor:wait;opacity:.7}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #698cf4;outline-offset:2px}
+.banner{position:relative;overflow:hidden;border-radius:24px;border:1px solid white;isolation:isolate;box-shadow:0 12px 32px #3659ad10;padding:30px 34px}.scene{position:absolute;z-index:-2;inset:0;width:100%;height:100%}.banner:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#edf5ff 3%,#e8f1ffe8 29%,#dee9ff19 67%,transparent)}
+h1,h2,p{margin:0}h1{font-size:32px;line-height:1.3;letter-spacing:.02em}h2{font-size:25px}.banner p{margin-top:5px;color:#4a5986}.filters{flex-wrap:wrap;margin-top:22px;gap:8px}.filters button{padding:6px 15px;font-size:14px;border-radius:22px;color:#354581;background:#fffffff0}.filters button[aria-pressed=true],.primary,.tabs button[aria-pressed=true]{background:#4956cc;color:white;border-color:transparent;box-shadow:0 4px 12px #434fc132}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:20px;margin-top:21px}section{border-radius:22px;border:1px solid white;background:#ffffffd9;box-shadow:0 12px 32px #43579b0e;padding:23px;min-width:0}.line input{width:100%;min-width:0;flex:1}select{max-width:40%;font-size:14px;padding:10px 9px}#count{display:block;margin:13px 2px 7px}#list{height:clamp(320px,46vh,650px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c4cdef transparent;padding-right:5px}.row{border:1px solid transparent;text-align:left;width:100%;background:transparent;gap:14px;padding:10px 12px}.row+.row{margin-top:4px}.row[aria-pressed=true]{border-color:#c9d3ff;background:linear-gradient(100deg,#e6efff,#efebff)}.row span{display:block;min-width:0;flex:1}.row strong,.row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row strong{font-size:16px}.row>small{flex:none}.face{width:51px;height:51px;border-radius:15px;flex:none;object-fit:cover;background:linear-gradient(145deg,#e0f2ff,#dedcff);display:block}.face:not([src]){opacity:.5}.head .face{width:82px;height:82px;border-radius:23px}.head{gap:18px}.head p{color:#566893}#detail{padding:29px;display:flex;flex-direction:column;gap:22px}#detail[hidden],.controls [hidden],[hidden]{display:none}.tabs,.controls{flex-wrap:wrap}.tabs button{font-size:14px;padding:7px 15px}.caption{min-height:126px;padding:17px 21px;border-radius:16px;background:linear-gradient(120deg,#f0f6ff,#f4f1ff);overflow-wrap:anywhere}.caption p{font-size:17px;line-height:1.85;margin-top:6px}.player{margin-top:auto}audio{width:100%;display:block;height:43px;margin-bottom:10px}.controls{margin-top:14px}.controls>*{font-size:14px}.primary{min-width:112px}.primary:hover{background:#3946bb}#msg{min-height:20px;display:block}.note{padding-top:13px;border-top:1px solid #dfe6f8}footer{text-align:center;margin:19px 0 0}.empty{padding:20px 8px;color:#66749b}.cloud{color:#41559d;display:flex;align-items:center;gap:8px}.cloud:before{content:"";width:8px;height:8px;border-radius:50%;background:#47b09b}
+@media(max-width:790px){main{padding:0 13px 17px}header{height:66px}header strong{font-size:17px}header img{width:35px}.banner{padding:22px 18px}.scene{width:165%;left:-55%}.filters{gap:6px;margin-top:15px}.filters button{padding:6px 10px;font-size:13px}.layout{grid-template-columns:1fr;gap:13px;margin-top:13px}section,#detail{padding:16px}#list{height:215px}.row{padding:7px 8px}.row strong{font-size:15px}#detail{gap:15px}h1{font-size:25px}h2{font-size:22px}.head .face{width:64px;height:64px}.caption{min-height:95px}.caption p{font-size:16px}.head{gap:13px}footer{font-size:12px}.controls{gap:6px}.controls>*{padding:9px 11px}.primary{min-width:92px}}
+</style></head>
+<body><main>
+<header><strong><img src="data:image/png;base64,@@BRAND@@" alt="">QF Voice Studio</strong><small class="cloud">云端音色社区</small></header>
+<div class="banner">@@SCENE@@<h1>按游戏找音色</h1><p id="summary" role="status">正在读取公开目录…</p><div class="filters" id="games" role="group" aria-label="选择游戏"></div></div>
+<div class="layout">
+<section><div class="line"><input type="search" id="find" aria-label="搜索角色或情绪" placeholder="搜索角色、游戏或情绪"><select id="kind" aria-label="角色分类"><option value="">全部角色</option><option value="roster">角色图鉴</option><option value="story">剧情补充</option></select></div>
+<span id="count" role="status"></span><div id="list" aria-label="角色列表"></div><button id="retry" hidden>重新连接</button></section>
+<section id="detail" hidden>
+<div class="head"><img class="face" id="photo" alt=""><div><h2 id="name"></h2><p id="group"></p></div></div>
+<div class="tabs" id="moods" role="group" aria-label="情绪样本"></div>
+<div class="caption"><small>参考文本</small><p id="words"></p></div>
+<div class="player"><audio id="audio" controls preload="none"></audio><small id="msg" role="status"></small>
+<div class="controls"><button id="listen" class="primary">试听原声</button><button id="save">下载音频</button><button id="copy">复制台词</button><button id="art">保存头像</button></div></div>
+<div class="note">仅供个人娱乐和非商用配音。情绪由模型初标，请以实际听感为准。</div>
+</section></div>
+<footer>音频与角色图归相应权利人所有。请勿商用、冒充他人或擅自转发素材包。</footer>
+</main>
+<script>
+'use strict';
+const host='@@URL@@',key='@@KEY@@',el=id=>document.getElementById(id),list=el('list'),player=el('audio');
+const titles=['鸣潮','崩坏：星穹铁道','绝区零','原神','蔚蓝档案'];
+let all=[],game='',active,clip,serial=0,current='',selection;
+const pictures=new Map(),status=t=>el('msg').textContent=t;
+function button(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;return b}
+function pressed(b,value){b.setAttribute('aria-pressed',String(value))}
+async function get(url,data){
+ const opts={credentials:'omit',cache:'no-store',headers:{apikey:key},signal:AbortSignal.timeout(24000)};
+ if(data){opts.method='POST';opts.body=JSON.stringify(data);opts.headers['Content-Type']='application/json'}
+ const r=await fetch(host+url,opts);if(!r.ok)throw Error('云端暂不可用');return r
+}
+async function checked(bytes,info,mime){
+ if(bytes.byteLength!==(info.nbytes||info.bytes))throw Error('长度不符');
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==info.sha256)throw Error('文件校验失败');
+ return URL.createObjectURL(new Blob([bytes],{type:mime}))
+}
+async function picture(p){
+ if(!pictures.has(p.id)){
+  const loading=(async()=>{
+   const data=await (await get('/rest/v1/rpc/qf_game_portrait?pack='+encodeURIComponent(p.id))).json();
+   if(typeof data!=='string'||data.length!==p.art.nbytes*2+2||!data.startsWith('\\x'))throw Error('头像加载失败');
+   const raw=new Uint8Array(p.art.nbytes);
+   for(let i=0;i<raw.length;i++)raw[i]=parseInt(data.slice(2+i*2,4+i*2),16);
+   return checked(raw,p.art,'image/'+p.art.ext)
+  })();
+  pictures.set(p.id,loading);
+  loading.catch(()=>pictures.delete(p.id))
+ }
+ return pictures.get(p.id)
+}
+async function showImage(img,p){
+ img.removeAttribute('src');img.dataset.id=p.id;
+ try{const url=await picture(p);if(img.isConnected&&img.dataset.id===p.id)img.src=url}catch{if(img.dataset.id===p.id)img.alt='暂无头像'}
+}
+const watch=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting&&e.target.isConnected){watch.unobserve(e.target);showImage(e.target,e.target.person)}},{root:list});
+function choose(p,row){
+ if(selection)pressed(selection,false);selection=row;pressed(row,true);
+ el('detail').hidden=false;active=p;el('name').textContent=p.role_name;
+ el('group').textContent=p.game_name+'　·　'+(p.art.kind==='story'?'剧情补充':'角色图鉴')+'　·　'+p.samples.length+' 条样本';
+ showImage(el('photo'),p);el('moods').replaceChildren(...p.samples.map(s=>button(s.label,()=>sample(s))));sample(p.samples[0])
+}
+function reset(){serial++;player.pause();player.removeAttribute('src');player.load();if(current)URL.revokeObjectURL(current);current='';el('listen').disabled=el('save').disabled=false}
+function sample(s){
+ reset();clip=s;el('words').textContent=s.transcript;
+ Array.from(el('moods').children).forEach((b,i)=>pressed(b,active.samples[i]===s));status('中文原声　·　FLAC　·　'+Math.round(s.bytes/1024)+' KB')
+}
+function render(){
+ const q=el('find').value.trim().toLowerCase().split(/\s+/),k=el('kind').value;
+ const rows=all.filter(p=>(!game||p.game_name===game)&&(!k||p.art.kind===k)&&q.every(w=>p.search.includes(w)));
+ Array.from(el('games').children).forEach((b,i)=>pressed(b,game===['',...titles][i]));
+ el('count').textContent='找到 '+rows.length.toLocaleString('en-US')+' 个角色条目';
+ watch.disconnect();list.replaceChildren();list.scrollTop=0;
+ if(!rows.length){reset();el('detail').hidden=true;list.append(button('没有匹配的角色，清除筛选',()=>{game='';el('kind').value=el('find').value='';render()}));return}
+ const fragment=document.createDocumentFragment();
+ for(const p of rows){
+  const b=button('',()=>choose(p,b));b.className='row';pressed(b,false);
+  const face=document.createElement('img');face.className='face';face.alt='';face.person=p;
+  const meta=document.createElement('span'),name=document.createElement('strong'),sub=document.createElement('small'),n=document.createElement('small');
+  name.textContent=p.role_name;sub.textContent=p.game_name;n.textContent=p.samples.length+' 条样本';meta.append(name,sub);b.append(face,meta,n);fragment.append(b);watch.observe(face)
+ }
+ list.append(fragment);choose(rows[0],list.firstElementChild)
+}
+function save(url,filename){const a=document.createElement('a');a.href=url;a.download=filename.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');document.body.append(a);a.click();a.remove()}
+async function play(download){
+ const turn=serial,s=clip;el('listen').disabled=el('save').disabled=true;
+ try{
+  if(!current){
+   status('正在校验原声…');
+   const r=await get('/functions/v1/qf-community',{op:'audio',sample:s.id});
+   const url=await checked(await r.arrayBuffer(),s,'audio/flac');
+   if(serial!==turn){URL.revokeObjectURL(url);return}
+   current=url;player.src=url
+  }
+  if(download){save(current,[active.game_name,active.role_name,s.label].join('-')+'.flac');status('已请求保存原声文件')}
+  else{player.currentTime=0;await player.play();if(turn===serial)status(active.role_name+'　·　'+s.label)}
+ }catch{if(turn===serial)status('音频未能加载，请重试或重新打开页面。')}
+ finally{if(turn===serial)el('listen').disabled=el('save').disabled=false}
+}
+el('listen').onclick=()=>play(false);el('save').onclick=()=>play(true);
+el('art').onclick=async()=>{const p=active;try{const src=await picture(p);if(p===active)save(src,p.game_name+'-'+p.role_name+'.'+p.art.ext)}catch{status('头像未能加载，请重试。')}};
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(clip.transcript);status('已复制参考文本')}catch{const r=document.createRange();r.selectNodeContents(el('words'));getSelection().removeAllRanges();getSelection().addRange(r);status('台词已选中，请复制。')}};
+let pending;el('find').oninput=()=>{clearTimeout(pending);pending=setTimeout(render,160)};el('kind').onchange=render;
+async function start(){
+ el('retry').hidden=true;el('summary').textContent='正在读取公开目录…';
+ try{
+  const catalog=new Map();
+  for(let offset=0;;offset+=500){
+   const data=await (await get('/rest/v1/qf_pilot_packs?select=id,role_name,game_name,art:qf_game_art!inner(kind,ext,nbytes,sha256),samples:qf_pilot_samples(id,label,bytes,sha256,transcript)&state=eq.approved&allow_guests=is.true&order=id.asc&samples.order=label.asc&limit=500&offset='+offset)).json();
+   for(const p of data)if(p.art&&titles.includes(p.game_name)&&p.samples.length&&['webp','jpeg','png'].includes(p.art.ext)){
+    p.search=[p.game_name,p.role_name,...p.samples.map(s=>s.label)].join(' ').toLowerCase();catalog.set(p.id,p)
+   }
+   if(data.length<500)break
+  }
+  const collator=new Intl.Collator('zh-CN');
+  all=[...catalog.values()].sort((a,b)=>a.art.kind.localeCompare(b.art.kind)||titles.indexOf(a.game_name)-titles.indexOf(b.game_name)||collator.compare(a.role_name,b.role_name));
+  el('summary').textContent=all.length.toLocaleString('en-US')+' 个角色条目　·　'+all.reduce((n,p)=>n+p.samples.length,0).toLocaleString('en-US')+' 条中文原声';
+  el('games').replaceChildren(...['',...titles].map(g=>button(g||'全部',()=>{game=g;render()})));render()
+ }catch{el('summary').textContent='暂时无法读取云端目录，请检查网络后重试。';el('retry').hidden=false}
+}
+el('retry').onclick=start;start()
+</script></body></html>

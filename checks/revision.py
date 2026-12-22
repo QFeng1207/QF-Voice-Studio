@@ -1,5 +1,6 @@
 """Isolated regression tests for history, voice versions and old projects."""
 import copy, logging, tempfile
+from unittest.mock import patch
 from pathlib import Path
 import studio, audio
 
@@ -22,6 +23,19 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()/'build') as temp:
         portable=Path(s.save(copy.deepcopy(doc),portable=True))
         old=studio.open_project(project,root)
         assert all(x['sample']['file']==str(oldpath) for x in old['rows'])
+        for invalid in ['  ','字'*81]:
+            try:s.call('editSample',dict(id=b['id'],name=invalid))
+            except ValueError:pass
+            else:raise AssertionError('invalid reference name saved')
+        lib=s.call('editSample',dict(id=b['id'],name='  温柔  '))
+        assert lib['samples'][1]['name']=='温柔' and lib['samples'][1]['originalName']==b['name']
+        assert studio.read(s.library)==lib and lib['roles'][0]['default']==b['id']
+        linked=studio.open_project(Path(s.save(copy.deepcopy(old))),root)
+        assert linked['reference']['name']=='温柔' and all(r['sample']['name']=='温柔' for r in linked['rows'])
+        assert old['reference']['name']==b['name'] and oldpath.is_file()
+        restored=s.call('editSample',dict(id=b['id'],name=b['name']))['samples'][1]
+        assert restored['name']==b['name'] and not restored['customName']
+        print('PASS sample renaming, reset, validation, library persistence and linked project names')
         before=s.library.read_bytes()
         try:s.edit_sample(b['id'],file=str(root/'missing.wav'),name='不应保存')
         except ValueError:pass
@@ -97,6 +111,35 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()/'build') as temp:
         s=studio.Studio(config)
         assert len(s.status()['jobs'])==7 and s.status()['historyCount']==0 and s.lib['roles'][0]['default']==fresh['id']
         print('PASS database upgrade, restart, stable sample and job IDs')
+        args=dict(id=fresh['role'],samples=[fresh['id']])
+        extra=s.add(source,'第二条','测试','鸣潮_菲比','鸣潮')
+        other=s.add(source,'独立样本','保留','旁白','鸣潮')
+        saved=Path(s.save(dict(name='保留录音',mode='advanced',voice=fresh['id'],rows=[dict(text='测试')])))
+        before=copy.deepcopy(s.lib)
+        try:s.call('removeRole',args)
+        except ValueError:pass
+        else:raise AssertionError('unconfirmed sample removed')
+        args['samples'].append(extra['id'])
+        with patch.object(studio,'write',side_effect=OSError('fixture')):
+            try:s.call('removeRole',args)
+            except OSError:pass
+            else:raise AssertionError('failed library write ignored')
+        assert studio.read(s.library)==s.lib==before
+        lib=s.call('removeRole',args)
+        assert [r['id'] for r in lib['roles']]==[other['role']] and lib['samples']==[other]
+        assert lib['groups']==before['groups'] and '菲比' not in studio.role_names(lib)
+        for cmd,payload in [('removeRole',args),('library',dict(lib=before))]:
+            try:s.call(cmd,payload)
+            except ValueError:pass
+            else:raise AssertionError('stale role update accepted')
+        archived=studio.open_project(saved,root)
+        assert not archived['missing'] and studio.sample({},archived,lib)['file']==fresh['file']
+        assert all(Path(x['file']).is_file() for x in (fresh,extra,other))
+        print('PASS role deletion is atomic, checks confirmed samples, preserves other roles, recordings and projects')
+        s.edit_sample(other['id'],remove=True)
+        s.call('removeRole',dict(id=other['role'],samples=[]))
+        assert not s.lib['roles'] and not s.lib['samples'] and s.lib==studio.read(s.library)
+        print('PASS empty role deletion, no stale role resurrection')
     finally:
         s.close()
         logging.shutdown()

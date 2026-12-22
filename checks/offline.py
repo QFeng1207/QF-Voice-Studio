@@ -34,8 +34,13 @@ try:
     while s.running:time.sleep(.05)
     assert s.getjob(first)['state']=='paused'
     s.db.execute("UPDATE jobs SET state='working' WHERE id=?",(first,))
+    s.call('removeRole',dict(id=sample['role'],samples=[sample['id']]))
     s.close()
     s=Studio(root/'settings.json')
+    assert not s.lib['roles'] and not s.lib['samples']
+    queued=s.call('job',dict(id=first))
+    assert all(row['sample']['id']==sample['id'] and Path(row['sample']['file']).is_file() for row in queued['rows'])
+    print('PASS deleted role stays out of library after restart, queued references preserved')
     assert s.getjob(first)['state']=='interrupted' and s.getjob(second)['state']=='cancelled'
     completed=s.getjob(first)['done']
     calls=[]

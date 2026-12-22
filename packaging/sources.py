@@ -13,6 +13,7 @@ for folder,extensions in {
     'src/ui':'.html .js .css .png .txt',
     'packaging':'.ps1 .py .cs',
     'integrations/astrbot_plugin_qf_voice':'.py .yaml .md',
+    'integrations/community':'.ts .sql .md .html .py',
     'checks/service':'.txt .log .png .wav',
     'checks/workstation':'.txt .log .png .wav',
     'checks':'.py .ps1 .cs .js .png .mp4 .log .txt',
@@ -22,6 +23,8 @@ for folder,extensions in {
 }.items():
     if (root/folder).is_dir():
         paths.update(p for p in (root/folder).iterdir() if p.is_file() and p.suffix.lower() in extensions.split() and p.stat().st_size)
+if any(p.name.lower() in ('settings.json','community-accounts.json') for p in paths):
+    raise ValueError('Private profile data in source tree')
 temp=out.with_suffix('.tmp')
 with zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
     for path in sorted(paths):

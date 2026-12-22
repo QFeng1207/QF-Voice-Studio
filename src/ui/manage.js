@@ -185,9 +185,9 @@ function voices(){
  <div class="stack"><div class="spread"><h3>角色库 · ${roles.length}</h3>${btn('moveMany','批量移动','','tiny')}</div><div class="rlist ${voiceList?'list':''}">${roles.map(o=>`<button class="person ${o.id===roleId?'sel':''}" draggable="true" data-do="role" data-v="${o.id}"><span class="card-face glass">${o.avatar?`<img alt="" class="avatar" data-img="${esc(o.avatar)}">`:`<span class="avatar">${esc(o.name[0])}</span>`}<strong class="ell" style="max-width:100%">${o.fav?'★ ':''}${esc(o.name)}</strong><small>${roleSamples(o).length} 个样本</small></span></button>`).join('')}</div>
  ${roles.length?'':empty('voices','先添加录音，或从原版 voices 目录导入。')}</div>
  <div class="box glass stack">${r?`<div class="spread"><h3 class="ell">${esc(r.name)}</h3>${btn('favorite',r.fav?'取消收藏':'收藏','star','tiny')}</div>
- <p>${esc(r.group)} · ${esc(r.note||'暂无备注')}</p><div class="row wrap">${btn('editRole','编辑角色','edit','tiny')}${btn('addVoice','追加样本','plus','tiny', 'role')}</div>
+ <p>${esc(r.group)} · ${esc(r.note||'暂无备注')}</p><div class="row wrap">${btn('editRole','编辑角色','edit','tiny')}${btn('addVoice','追加样本','plus','tiny','role')}${btn('removeRole','删除角色','','tiny error',r.id)}</div>
  ${roleSamples(r).map(s=>`<section class="sample stack" data-sample="${s.id}">
- <div class="spread wrap"><div class="row grow"><b class="ell" title="${esc(voiceLabel(s))}">${esc(s.name)}</b>${r.default===s.id?pill('默认',true):btn('defaultSample','设为默认','','tiny',s.id)}</div>
+ <div class="spread wrap"><div class="row grow"><b class="ell" title="${esc(voiceLabel(s))}">${esc(voiceParts(s).label)}</b>${r.default===s.id?pill('默认',true):btn('defaultSample','设为默认','','tiny',s.id)}</div>
  <div class="row">${btn('editSample','编辑样本','edit','tiny',s.id)}${btn('removeSample','删除','','tiny error',s.id)}</div></div>
  ${s.tags?.length?`<div class="tag-set">${voiceTags(s)}</div>`:''}
  <small>${esc(s.time)}　${(s.size/1e6).toFixed(2)} MB</small><div class="timeline" data-wave="${esc(s.file)}"></div>
@@ -227,6 +227,17 @@ Object.assign(act,{
   if($('#avatar').checked)r.avatar=await pick('图片|*.png;*.jpg;*.jpeg;*.webp')||r.avatar;
   Object.assign(r,{name,note:$('#rn2').value,group:$('#vg').value});await saveLib()
  },
+ removeRole:async id=>{
+  const r=selectedRole();
+  if(r?.id!==id)return toast('角色已变更，请刷新音色库');
+  const samples=roleSamples(r).map(s=>s.id);
+  const note=samples.length?'及其全部 '+samples.length+' 个样本':'（空角色）';
+  if(await modal('删除角色',`<p>确定从本地音色库删除「${esc(r.name)}」${note}？</p>
+   <p>原录音、已保存的工程和排队任务都会保留。此操作不会撤回云端投稿。</p>`,[['','取消'],['remove','删除角色','error']])!=='remove')return;
+  C.lib=await api('removeRole',{id,samples});
+  for(const sid of samples)voiceDrafts.delete(sid);
+  draw();toast('已从本地音色库删除「'+r.name+'」')
+ },
  addVoice:async file=>{
   let r=file==='role'?selectedRole():null;
   if(!file||file==='role')file=await pick();if(!file)return;
@@ -250,7 +261,7 @@ Object.assign(act,{
   const s=C.lib.samples.find(s=>s.id===id),role=selectedRole();
   const url=await api('@media',{path:s.file}).catch(()=>'');
   const dialog=modal('编辑样本',`<p>${esc(voiceLabel(s))}</p>
-   ${field('参考音色名称',`<input id="editName" maxlength="80" value="${esc(s.name)}">`)}
+   ${field('参考音色名称',`<input id="editName" maxlength="80" value="${esc(voiceParts(s).label)}" placeholder="温柔、开心、低声旁白">`)}
    ${field('音色标签',`<input id="editTags" placeholder="温柔、平静、旁白" value="${esc((s.tags||[]).join('、'))}">`)}
    <div class="spread"><small class="ell" id="recording">${url?'当前参考录音':'未找到原录音，请选择替代文件'}</small>${btn('replaceRecording','更换录音','folder','tiny')}</div>
    <audio id="sampleAudio" controls src="${esc(url)}"></audio><small id="replacementNote" hidden>请核对新录音的转录。保存后，旧工程仍可使用原录音。</small>
@@ -267,7 +278,9 @@ Object.assign(act,{
   $('#editTranscript').value='';$('#replacementNote').hidden=false;$('#note').textContent=''
  },
  applySample:async(id,button)=>{
-  const name=$('#editName').value.trim();if(!name)return toast('请填写样本名');
+  const label=$('#editName').value.trim();if(!label)return toast('请填写样本名');
+  const v=voiceParts(C.lib.samples.find(s=>s.id===id));
+  const name=label===v.label?undefined:label===v.fallback?v.original:label;
   button.disabled=true;
   try{
    await updateSample(id,{name,tags:$('#editTags').value.split(/[,，、;；\s]+/).filter(Boolean),text:$('#editTranscript').value,file:$('#recording').dataset.file||'',default:!!$('#makeDefault')?.checked});
@@ -277,8 +290,8 @@ Object.assign(act,{
  removeSample:async id=>{
   const r=selectedRole(),s=C.lib.samples.find(x=>x.id===id);
   const next=roleSamples(r).find(x=>x.id!==id);
-  const change=r.default!==id?'':next?'将“'+next.name+'”设为默认样本。':'角色会保留，可继续追加样本。';
-  if(!await ask('删除音色样本','从音色库中移除“'+s.name+'”？'+change+'保留原录音、已保存的工程和排队任务。'))return;
+  const change=r.default!==id?'':next?'将“'+voiceParts(next).label+'”设为默认样本。':'角色会保留，可继续追加样本。';
+  if(!await ask('删除音色样本','从音色库中移除“'+voiceParts(s).label+'”？'+change+'保留原录音、已保存的工程和排队任务。'))return;
   await updateSample(id,{remove:true});toast('已从音色库移除样本')
  },
  use:id=>{nav('clone');setVoice(id);change();draw()},

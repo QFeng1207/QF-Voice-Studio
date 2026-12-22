@@ -4,7 +4,7 @@
 
 Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Studio runs Breeze TTS 2 locally. Assign a voice to each speaker, listen to the scene, then regenerate just the lines you want to change.
 
-**0.1.1** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
+**0.2.3** &nbsp; Windows 10/11 x64 · NVIDIA GPU · Chinese interface · Chinese and English speech
 
 ![Voice cloning workspace with a reference sample, a three-line script and the waveform player](docs/assets/studio.png)
 
@@ -12,7 +12,9 @@ Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Stu
 
 ## What you can do
 
-- **Design or clone a voice.** Start with a description, or pair an authorized recording with its transcript. Organize samples by group and character, then search by name, pinyin or tag.
+- **Voice community (音色社区).** Browse by game, search by character or mood, listen and import individual samples or a whole pack without an account. Downloaded voices work offline. If you add a local collection, **Local recordings (本机原声)** shows its clips and character portraits separately. The app never bundles or automatically shares your local files. You can also [download the community player](https://sdohtyjtouosncrcriap.supabase.co/storage/v1/object/public/qf-community-reader/QF-Voice-Studio.html?download=QF-Voice-Studio.html) and open it in a browser to stream approved game recordings and save audio and portraits. When you confirm permission to share an original recording, the selected audio, transcripts, display names and game label go to the community server in Tokyo. Approved packs are available to everyone for noncommercial voiceovers. In **My submissions** on the original PC and Windows profile, withdraw a pack to stop new downloads. You can remove that entry from your history without affecting other submissions, moderation records or saved copies.
+- **Design or clone a voice.** Start with a description, or pair an authorized recording with its transcript. Organize samples by group and character, then search by name, pinyin or tag. Deleting a character in Voice Management removes it and all its samples from the local library. Recordings, saved projects, queued jobs and community posts are preserved.
+- **Name reference samples.** Click the pencil beside a sample name to label a take by mood or delivery. You can restore the original name at any time. Changing a label leaves the synthesis instructions unchanged.
 - **Direct a scene.** Paste a script, assign voices by speaker, and override individual lines. Import SRT cues to keep their timing. Save a cast preset for the next episode.
 - **Review and export.** Seek or loop the waveform, adjust playback speed, and export a mix, separate tracks or clips in WAV, FLAC or MP3. The bottom player is optional.
 - **Pick up where you left off.** The SQLite queue saves completed segments. Resume interrupted work manually. Cancelled jobs stay cancelled.
@@ -20,7 +22,7 @@ Turn a script or an SRT file into a voice track on your Windows PC. QF Voice Stu
 
 ## Updates
 
-The Settings page checks the private GitHub Releases channel when the app starts. Enable **Use local GitHub authorization** during private testing. The app can download the Lite installer and verify its SHA-256 before asking you to install it. The runtime is split into 128 MiB parts because GitHub limits each release asset to under 2 GiB. Parts resume after an interrupted download and are joined and verified before the runtime is installed. The Full installer is kept as a local build artifact because it is larger than GitHub's per-asset limit.
+The app checks GitHub Releases at startup. **Use local GitHub authorization** applies to private update channels only. The voice community works independently of GitHub. The app can download the Lite installer and verify its SHA-256 before asking you to install it. The runtime is split into 128 MiB parts because GitHub limits each release asset to under 2 GiB. Parts resume after an interrupted download and are joined and verified before the runtime is installed. The Full installer is kept as a local build artifact because it is larger than GitHub's per-asset limit.
 
 The service is off by default. Update installation waits for active jobs, downloads and the local API to stop, then opens the installer. The old installation and runtime are kept as a rollback copy.
 

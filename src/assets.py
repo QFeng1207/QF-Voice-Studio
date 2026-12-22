@@ -90,7 +90,8 @@ def github_token(enabled):
     raise ValueError('未找到本机 GitHub 授权，请先用 Git for Windows 登录有仓库权限的账号，或关闭私有访问。')
 
 def latest(token=None,current=False):
-    endpoint='tags/v'+VERSION if current else 'latest'
+    runtime_version=RUNTIME.get('release',VERSION)
+    endpoint='tags/v'+runtime_version if current else 'latest'
     req=urllib.request.Request(RELEASES+endpoint,headers={'User-Agent':AGENT,'Accept':'application/vnd.github+json'})
     if token:req.add_unredirected_header('Authorization','Bearer '+token)
     try:
@@ -104,7 +105,7 @@ def latest(token=None,current=False):
     if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag):
         raise ValueError('未找到正式发布的有效版本')
     version=tag[1:]
-    if current and version!=VERSION:raise ValueError('运行环境版本不匹配')
+    if current and version!=runtime_version:raise ValueError('运行环境版本不匹配')
     result={'version':version,'new':tuple(map(int,version.split('.')))>tuple(map(int,VERSION.split('.'))),'notes':str(release.get('body') or '')[:1200]}
     parts=[]
     for a in release.get('assets',[]):

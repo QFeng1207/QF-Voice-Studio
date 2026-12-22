@@ -1,0 +1,47 @@
+.market{gap:16px}.market .accessBadge{padding:4px 11px;color:#226f70;background:#dff7f2;border:1px solid #bce6da;border-radius:8px;font-size:12px}.market-tabs .soft{font-weight:700;color:#4445d6}.market-tabs button{padding:7px 12px}.market .seaside{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;min-height:clamp(137px,20vh,196px);border-radius:19px;border:1px solid white;padding:18px 29px;box-shadow:0 6px 17px #4864a715}.market .seaside .scene{position:absolute;inset:0;width:100%;height:100%;z-index:-2;stroke:none;fill:initial}.seaside:after{content:"";inset:0;position:absolute;z-index:-1;background:linear-gradient(90deg,#e4f1ff 5%,#e6f0ffed 25%,#e5edff29 59%,transparent 80%)}.seaside b{font-size:13px;color:#444bb8}.seaside h2{font-size:clamp(21px,2vw,29px);color:#253660;margin:4px 0 13px}.market .market-games{gap:7px}.market .market-games button{border-radius:18px;padding:6px 12px;color:#364796;background:#fafcfff0;white-space:nowrap}.market .market-games [aria-pressed=true]{background:#4653c8;color:white;border-color:#4653c8;box-shadow:0 3px 9px #3449a52b}.market-panels{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:17px}.market-panels>.box{padding:19px 21px}.market .cover{width:52px;height:52px;border-radius:13px;stroke:none;fill:initial;box-shadow:0 2px 5px #2f448922}.market #marketRows{display:grid;gap:8px;margin-top:13px}.market #marketRows .marketRow{display:flex;gap:14px;padding:11px 12px;justify-content:start;text-align:left;min-width:0;background:transparent;border:1px solid transparent;box-shadow:none;border-radius:14px}.market #marketRows .marketRow:hover{background:#e8f0ff}.market #marketRows .marketRow.chosen{border-color:#c1ccff;background:linear-gradient(106deg,#e3edff,#eeebff)}.marketRow strong{display:block;font-size:16px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.marketRow .grow small{display:block;color:#50668d;margin-top:3px}.marketRow>small{flex:none}.market #marketInfo{gap:17px}.marketTrack{background:linear-gradient(112deg,#e3edff,#ecebff);border:1px solid #dce4ff;padding:13px;border-radius:13px}.marketTrack .timeline{background:transparent;cursor:default;height:48px;min-width:0;overflow:hidden}.market .pilottext{font-size:15px;line-height:1.9;color:#304269;white-space:pre-line;max-height:190px;overflow:auto;overflow-wrap:anywhere}.marketfoot{margin-top:auto;border-top:1px solid #dbe5fa;padding-top:16px}.market-panels .timeline i{background:#8596f4}#pubSamples{max-height:240px;overflow:auto}#pubSamples label{white-space:normal;align-items:baseline;overflow-wrap:anywhere}#pubSamples label small{display:block}.market .grow{min-width:0}.market .marketRow .grow{text-align:left}#marketRows button{width:100%}#marketRows{grid-template-columns:minmax(0,1fr)}.market #marketInfo .tiny{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1090px){.market .accessBadge{display:none}.market .market-tabs{gap:4px}
+.market #marketKind{width:auto;max-width:100%;padding:5px 26px 5px 12px;border-radius:17px;font-size:13px;color:#364796}
+.voice-avatar img[data-avatar*="游戏原声"],.person img[data-img*="游戏原声"]{object-position:center top}.market .market-tabs button{padding:6px 8px}.market-panels{gap:12px}.market .cover{width:40px;height:40px}.market #marketRows .marketRow{padding:8px;gap:8px}.market-panels>.box{padding:14px}.market .seaside{padding:15px 18px}}
+@media(max-height:800px){.market .seaside{min-height:120px;padding-block:12px}.market #marketInfo{gap:12px}.market .seaside h2{margin:0 0 7px}.market #marketRows .marketRow{padding-block:6px}.market .cover{width:42px;height:42px}.market .market-panels>.box{padding:13px 16px}}
+
+/* Keep the disclosure and primary actions visible at 150% Windows scaling. */
+@media(min-width:830px){.market .accessBadge{display:inline-flex;align-items:center;gap:6px}.market .accessBadge:before{content:"";width:6px;height:6px;border-radius:50%;background:#218678}}
+@media(max-height:705px){
+ .market{gap:11px}
+ .market .seaside{min-height:86px;padding:11px 20px}
+ .market .seaside>div{display:block}
+ .market .seaside h2{font-size:18px;margin:0 0 5px}
+ .market .market-games button{padding:5px 9px}
+ .market .market-panels>.box{padding:11px 14px}
+ .market #marketInfo{gap:7px}
+ .market #marketInfo h2{font-size:19px}
+ .market .marketTrack{padding:7px 9px}
+ .market .marketTrack .timeline{height:36px;box-shadow:none}
+ .market .pilottext{font-size:14px;line-height:1.6;max-height:65px}
+ .market .marketfoot{padding-top:10px}
+ .market .marketfoot button,.market .marketTrack button{padding:7px 12px}
+}
+@media(max-width:820px){.market-panels{grid-template-columns:minmax(0,1fr)}.market .seaside>div{display:block}.market .seaside h2{margin-bottom:8px}.market .marketRow .cover{width:36px;height:36px}}
+
+.market .account{padding:6px 10px}
+.market .seaside .row{flex-wrap:wrap}
+.market #marketInfo,.market .box,.market #marketInfo>div,.market #marketInfo h2{min-width:0}
+.market .marketTrack .timeline{align-items:center}
+.market .marketTrack .timeline small{padding-left:4px}
+.market #marketInfo>p,.marketRow span small{overflow-wrap:anywhere}
+.market .marketRow span small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.market .market-tabs{gap:4px}
+.market #marketKind{width:auto;max-width:100%;padding:5px 26px 5px 12px;border-radius:17px;font-size:13px;color:#364796}
+.voice-avatar img[data-avatar*="游戏原声"],.person img[data-img*="游戏原声"]{object-position:center top}
+.market .voice-avatar{width:50px;height:50px;border-radius:14px;flex-shrink:0}
+.market #marketInfo .voice-avatar{width:62px;height:62px;border-radius:17px}
+.market .voice-avatar img{background:linear-gradient(140deg,#f6f8ff,#d6e2fa)}
+@media(max-height:760px){.market .voice-avatar,.market #marketInfo .voice-avatar{width:40px;height:40px;border-radius:11px}}
+.market .market-tabs button{padding-inline:10px}
+.market .signed-out{align-items:flex-start;min-height:170px}
+.market .signed-out p{max-width:55em;line-height:1.8}
+.market .marketfoot{gap:8px}
+.market .marketfoot button{white-space:nowrap}
+.market .marketTrack .timeline{box-shadow:none}
+.market #marketRows{max-height:max(260px,48vh);overflow-y:auto;scrollbar-width:thin}
+@media(max-height:760px){.market .market-tabs button{padding:6px 8px} .market .account{padding-inline:8px}}
