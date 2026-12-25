@@ -14,7 +14,6 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import assets
 import audio
 from qf_link import protect
 
@@ -75,7 +74,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='QF Voice Studio'
+    server_version='QF STUDIO'
     sys_version=''
     def log_message(self,*args):pass
 
@@ -104,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/v1/health':
                 return self.reply(200,dict(status='ok',engine=svc.studio.engine.status(),queue=svc.waiting()))
             if path=='/v1/models':
-                inv=assets.inventory(svc.studio.paths['models'])
+                inv=svc.studio.model_inventory()
                 names=[k for k in ('int8','bf16') if inv[k]['ok'] and inv['shared']['ok']]
                 models=(['breezetts2'] if names else [])+['breezetts2-'+k for k in names]
                 return self.reply(200,dict(object='list',data=[dict(id=m,object='model',owned_by='local',created=0) for m in models]))
@@ -397,7 +396,7 @@ class SpeechService:
             require(s.engine.py.is_file(),'请先安装运行环境',503)
             require(not s.transfer.info['busy'],'资源更新中',503)
             require(s.opts.get('boot')!='manual' or s.engine.status()=='已就绪','请在引擎页启动服务',503)
-            inv=assets.inventory(s.paths['models'])
+            inv=s.model_inventory()
             require(inv[model]['ok'] and inv['shared']['ok'],'模型未配置完整',503)
             doc=dict(name='speech',mode=v['mode'],lang='ZH',text=text,model=model,format=fmt,voice=sample['id'],
                      speed=speed,instruction=emotion,seed=seed,completed=[],fade=35,pad=70)
@@ -476,7 +475,7 @@ class SpeechService:
             return self.current
         if self.idle_since and self.cfg['idle'] and time.monotonic()-self.idle_since>=self.cfg['idle']*60:
             self.idle_since=0
-            if self.studio.engine.lastmodel:return {'free':True}
+            if self.studio.engine.lastmodel not in ('','image'):return {'free':True}
         return None
 
     def render(self,t):
@@ -488,7 +487,7 @@ class SpeechService:
             elif t.get('warm'):
                 self.problem=''
                 e=self.studio.engine
-                inv=assets.inventory(self.studio.paths['models'])
+                inv=self.studio.model_inventory()
                 require(inv[t['model']]['ok'] and inv['shared']['ok'],'缺少模型')
                 path=e.render(dict(mode='design',model=t['model'],instruction='自然、清晰'),dict(text='你好。'),abort=lambda:t['cancel'] or self.studio.exit)
                 if path.is_relative_to(e.out):path.unlink(missing_ok=True)
@@ -505,6 +504,8 @@ class SpeechService:
             error='合成失败，请检查引擎、模型与可用显存'
             if 'id' not in t:self.problem='预热或释放显存失败，请检查引擎状态'
         finally:
+            if 'id' in t and self.studio.opts.get('unloadAfterTask'):
+                self.studio.release_models()
             with self.lock:
                 self.current=None
                 self.studio.running=None
@@ -518,7 +519,7 @@ class SpeechService:
             current=self.current
             state=dict(on=bool(self.server),port=self.cfg['port'],error=self.problem,queued=self.waiting(),
                        warming=bool(self.warm or current and current.get('warm')),
-                       active=(current or {}).get('name',''),loaded=self.studio.engine.lastmodel)
+                       active=(current or {}).get('name',''),loaded='' if self.studio.engine.lastmodel=='image' else self.studio.engine.lastmodel)
             if not details:return state
             db=self.studio.db
             today=time.localtime()

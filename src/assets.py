@@ -10,7 +10,7 @@ BUILD=json.loads((APP/'version.json').read_bytes())
 VERSION=BUILD['version']
 REPO=BUILD['repo']
 RELEASES='https://api.github.com/repos/'+REPO+'/releases/'
-AGENT='QF-Voice-Studio/'+VERSION
+AGENT='QF-STUDIO/'+VERSION
 def sha(file):
     with file.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def sized(file,meta):return file.is_file() and file.stat().st_size==meta['bytes']
@@ -20,17 +20,22 @@ def choose(folder):
     for root in (p,p/'app/ComfyUI_windows/ComfyUI/models',p/'ComfyUI_windows/ComfyUI/models',p/'ComfyUI/models',p/'models',p.parent,p.parent.parent):
         if (root/'breezetts2/drbaph_Breeze-TTS-2-comfyui').is_dir():return root
     return p
-def inventory(root):
+def inventory(root,damaged=()):
     res={}
     for group in ('int8','bf16','shared','asr'):
         missing=[];size=need=0
         for n,m in MANIFEST.items():
             if m['group']!=group:continue
             size+=m['bytes']
-            if not sized(root/n,m):
+            target=root/n
+            if not sized(target,m) or target in damaged:
                 missing.append(n)
-                if not (APP/'defaults'/n).is_file():need+=m['bytes']
-        res[group]=dict(size=size,need=need,missing=missing,ok=not missing)
+                if not sized(APP/'defaults'/n,m):
+                    part=target.with_name(target.name+'.qf.part')
+                    try:offset=part.stat().st_size
+                    except FileNotFoundError:offset=0
+                    need+=m['bytes']-(offset if offset<=m['bytes'] else 0)
+        res[group]=dict(size=size,need=need,missing=missing,ok=not missing,damaged=any(root/n in damaged for n in missing))
     return res
 def getfile(dest,meta,progress,stop,token=None):
     for attempt in range(3):
@@ -106,7 +111,8 @@ def latest(token=None,current=False):
         raise ValueError('未找到正式发布的有效版本')
     version=tag[1:]
     if current and version!=runtime_version:raise ValueError('运行环境版本不匹配')
-    result={'version':version,'new':tuple(map(int,version.split('.')))>tuple(map(int,VERSION.split('.'))),'notes':str(release.get('body') or '')[:1200]}
+    newer=tuple(map(int,version.split('.')))>tuple(map(int,VERSION.split('.')))
+    result={'version':version,'new':newer or (version==VERSION and bool(BUILD.get('prerelease'))),'notes':str(release.get('body') or '')[:1200]}
     parts=[]
     for a in release.get('assets',[]):
         n=a['name']
@@ -127,33 +133,42 @@ def latest(token=None,current=False):
 class Transfer:
     def __init__(self):
         self.stop=threading.Event()
+        self.damaged=set()
         self.info=dict(busy=False,msg='',percent=0,state='idle')
-    def launch(self,fn,*args):
+    def launch(self,fn,*args,job=None):
         if self.info['busy']:raise ValueError('已有文件操作正在进行')
         self.stop.clear()
-        self.info=dict(busy=True,msg='正在准备',percent=0,state='working')
+        self.info=dict(busy=True,msg='正在准备',percent=0,state='working',job=job)
         def work():
             try:msg=fn(*args) or '操作完成';state='done'
             except InterruptedError:msg='已暂停。下次下载会从断点继续';state='paused'
             except Exception as e:msg='未完成 · '+str(e)[:400];state='failed'
-            self.info=dict(busy=False,msg=msg,percent=100 if state=='done' else 0,state=state)
+            self.info=dict(busy=False,msg=msg,percent=100 if state=='done' else self.info['percent'],state=state,job=job)
         threading.Thread(target=work,daemon=True).start()
     def progress(self,label,pct):
-        self.info=dict(busy=True,msg=label,percent=round(100*pct,1),state='working')
+        self.info=dict(self.info,busy=True,msg=label,percent=round(100*pct,1),state='working')
     def models(self,root,groups,repair):
         groups=set(groups)
         if groups & {'int8','bf16'}:groups.add('shared')
         files=[(n,m) for n,m in MANIFEST.items() if m['group'] in groups]
         if not files:raise ValueError('尚未选择模型')
         broken=[]
-        for i,(n,m) in enumerate(files):
+        total=sum(m['bytes'] for _,m in files)
+        completed=0
+        for n,m in files:
             if self.stop.is_set():raise InterruptedError()
             target=root/n
-            self.progress('校验 '+target.name,i/len(files))
-            if valid(target,m):continue
+            before=completed
+            completed+=m['bytes']
+            self.progress('校验 '+target.name,before/total)
+            if valid(target,m):
+                self.damaged.discard(target)
+                continue
+            if target.is_file():self.damaged.add(target)
             if not repair:
                 broken.append(target.name)
                 continue
+            if self.stop.is_set():raise InterruptedError()
             source=APP/'defaults'/n
             if valid(source,m):
                 target.parent.mkdir(parents=True,exist_ok=True)
@@ -161,7 +176,11 @@ class Transfer:
                 shutil.copyfile(source,tmp)
                 if target.exists():target.rename(target.with_name(target.name+'.backup-'+uuid.uuid4().hex[:8]))
                 tmp.replace(target)
-            else:getfile(target,m,self.progress,self.stop)
+            else:
+                def progress(name,pct):
+                    self.progress(name,(before+m['bytes']*pct)/total)
+                getfile(target,m,progress,self.stop)
+            self.damaged.discard(target)
         return '缺失或损坏 · '+', '.join(broken) if broken else f'已通过 SHA-256 校验，共 {len(files)} 个文件'
     def update(self,asset,cache,token=None):
         target=cache/asset['name']

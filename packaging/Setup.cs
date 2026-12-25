@@ -10,7 +10,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
-[assembly: AssemblyProduct("QF Voice Studio Setup")]
+[assembly: AssemblyProduct("QF STUDIO Setup")]
+[assembly: AssemblyTitle("QF STUDIO 安装程序")]
 class Setup:Form {
 #if FULL
     static readonly bool full=true;
@@ -19,8 +20,10 @@ class Setup:Form {
     static readonly bool full=false;
     const string edition="轻量版";
 #endif
-    const string app="QF Voice Studio",exe="QF Voice Studio.exe";
+    const string app="QF STUDIO",exe=app+".exe",legacy="QF Voice Studio";
     static readonly string version=Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+    static readonly string display=Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute),false)
+        .Cast<AssemblyInformationalVersionAttribute>().Select(a=>a.InformationalVersion).FirstOrDefault()??"v"+version;
     const string reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\QFVoiceStudio";
     static string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",app);
     static Label label(string s,int y,int h){return new Label{Text=s,Left=34,Top=y,Width=540,Height=h};}
@@ -39,7 +42,7 @@ class Setup:Form {
         MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(610,472);
         var title=label(app,28,50);title.Font=new Font("Segoe UI",21,FontStyle.Bold);
         title.ForeColor=Color.FromArgb(57,66,147);
-        Controls.AddRange(new Control[]{title,label(edition+"   ·   v"+version+"   ·   Windows x64 + NVIDIA",82,30),
+        Controls.AddRange(new Control[]{title,label(edition+"   ·   "+display+"   ·   Windows x64 + NVIDIA",82,30),
            label((full?"包含本地推理环境。":"运行环境需另行下载或导入。")+"主模型请在应用中选择已有目录或下载。",118,42),
            label("程序安装位置",170,27),dir,browse,desktop,menu,launch,hint,bar,install});
         hint.Text="仅供学习与技术交流。使用前请确认模型许可和录音授权。";
@@ -74,23 +77,36 @@ class Setup:Form {
             }catch(Exception ex){hint.Text=ex.Message;busy=false;install.Enabled=dir.Enabled=browse.Enabled=true;}
         };
     }
-    static void Shortcut(Environment.SpecialFolder folder,string path){
+    static void Shortcut(string folder,string path,bool create,bool migrate){
+        string oldLink=Path.Combine(folder,legacy+".lnk"),newLink=Path.Combine(folder,app+".lnk");
+        if(!create&&!(migrate&&File.Exists(oldLink)))return;
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-        dynamic link=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(folder),app+".lnk"));
-        link.TargetPath=Path.Combine(path,exe);link.WorkingDirectory=path;link.IconLocation=link.TargetPath+",0";link.Save();
+        string target=Path.Combine(path,exe);
+        bool owned=migrate&&File.Exists(oldLink)&&String.Equals((string)shell.CreateShortcut(oldLink).TargetPath,
+            Path.Combine(path,legacy+".exe"),StringComparison.OrdinalIgnoreCase);
+        if(!create&&!owned)return;
+        if(File.Exists(newLink)&&!String.Equals((string)shell.CreateShortcut(newLink).TargetPath,target,StringComparison.OrdinalIgnoreCase)){
+            if(!owned)return;
+            newLink=oldLink;
+        }
+        dynamic link=shell.CreateShortcut(newLink);
+        link.TargetPath=target;link.WorkingDirectory=path;link.IconLocation=target+",0";link.Save();
+        if(owned&&newLink!=oldLink)File.Delete(oldLink);
     }
     static void Install(string path,bool desktop,bool menu,IProgress<int> progress,bool checkOnly){
         path=Path.GetFullPath(path).TrimEnd('\\');
         if(path.Length<4||path.Length>82||path.StartsWith(@"\\"))throw new IOException("请使用长度不超过 82 字符的本地安装目录。");
-        bool update=File.Exists(Path.Combine(path,"qf-install.json"));
+        bool update=File.Exists(Path.Combine(path,"qf-install.json")),migrate=false;
         if(!update&&Directory.Exists(path)&&Directory.EnumerateFileSystemEntries(path).Any())throw new IOException("目录已有文件。请选择空目录或现有 QF 安装位置。");
         if(update){
             if(checkOnly)throw new IOException("验收目录已存在。");
             var map=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(path,"qf-install.json")));
-            if((string)map["name"]!=app||!File.Exists(Path.Combine(path,exe)))throw new IOException("旧版安装清单无效。");
-            foreach(var p in Process.GetProcessesByName(app)){
+            string previous=(string)map["name"];
+            migrate=previous==legacy;
+            if((!migrate&&previous!=app)||!File.Exists(Path.Combine(path,previous+".exe")))throw new IOException("旧版安装清单无效。");
+            foreach(var p in Process.GetProcessesByName(previous)){
                 using(p){
-                    try{if(String.Equals(p.MainModule.FileName,Path.Combine(path,exe),StringComparison.OrdinalIgnoreCase))throw new IOException("请先退出正在运行的工作室。");}
+                    try{if(String.Equals(p.MainModule.FileName,Path.Combine(path,previous+".exe"),StringComparison.OrdinalIgnoreCase))throw new IOException("请先退出正在运行的工作室。");}
                     catch(InvalidOperationException){}
                 }
             }
@@ -138,8 +154,6 @@ class Setup:Form {
                 Directory.Move(Path.Combine(backup,"engine"),Path.Combine(path,"engine"));keptEngine=true;
             }
             if(!checkOnly){
-                if(desktop)Shortcut(Environment.SpecialFolder.DesktopDirectory,path);
-                if(menu)Shortcut(Environment.SpecialFolder.Programs,path);
                 using(var key=Registry.CurrentUser.CreateSubKey(reg)){
                     key.SetValue("DisplayName",app);key.SetValue("DisplayVersion",version);key.SetValue("Publisher","QFeng1207");
                     key.SetValue("InstallLocation",path);key.SetValue("DisplayIcon",Path.Combine(path,exe));
@@ -151,6 +165,19 @@ class Setup:Form {
             if(swapped)Directory.Move(path,stage);
             if(moved)Directory.Move(backup,path);
             throw;
+        }
+        // After a successful swap, refresh only shortcuts and startup entries for this installation.
+        if(!checkOnly){
+            try{
+                if(migrate)using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
+                    if(key!=null&&String.Equals((string)key.GetValue("QFVoiceStudio"),"\""+Path.Combine(path,legacy+".exe")+"\"",StringComparison.OrdinalIgnoreCase))
+                        key.SetValue("QFVoiceStudio","\""+Path.Combine(path,exe)+"\"");
+                }
+                Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),path,desktop,migrate);
+                Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs),path,menu,migrate);
+            }catch(Exception ex){
+                MessageBox.Show("QF STUDIO 已安装。快捷方式或开机启动项未能更新，请从安装目录启动。\n"+ex.Message,app);
+            }
         }
         progress.Report(100);
     }

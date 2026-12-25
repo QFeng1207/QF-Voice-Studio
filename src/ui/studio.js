@@ -35,8 +35,12 @@ const check=(id,label,v)=>`<label><input id="${id}" type="checkbox" ${v?'checked
 const empty=(i,t)=>`<div class="empty">${ico(i)}${t}</div>`;
 const pill=(t,ok)=>`<span class="pill ${ok?'ok':'warn'}">${esc(t)}</span>`;
 const mediaFilter='音频|*.wav;*.mp3;*.flac;*.m4a;*.ogg;*.aac;*.opus';
-const pages={home:'首页',clone:'克隆配音',voices:'音色管理',community:'音色社区',design:'声音设计',multi:'多角色配音',srt:'SRT 字幕配音',queue:'队列详情',api:'API 服务',engine:'引擎',settings:'设置'};
-const modes={advanced:'高级克隆',basic:'基础克隆',multi:'多角色配音',srt:'字幕配音',design:'声音设计',asr:'音色转录'};
+const voicePages={clone:'克隆配音',voices:'音色管理',community:'音色社区',design:'声音设计',multi:'多角色配音',srt:'SRT 字幕配音'};
+const management={queue:'队列详情',api:'API 服务',engine:'引擎',settings:'设置'};
+const sidebar={home:'首页',sound:'声音克隆',image:'图片生成',...management};
+const pages={home:sidebar.home,...voicePages,image:sidebar.image,...management};
+const inVoice=id=>Object.hasOwn(voicePages,id);
+const modes={advanced:'高级克隆',basic:'基础克隆',multi:'多角色配音',srt:'字幕配音',design:'声音设计',asr:'音色转录',image:'高分局部编辑'};
 const apiPending=new Map(), act={};
 let seq=0, C, S, page='home',timer,dirty=false,doc,path='',lastJobs='',modalEnd,selectedJob=0,working=false;
 window.faults=[];
@@ -86,7 +90,7 @@ document.addEventListener('click',async e=>{
 });
 const pick=(filter=mediaFilter)=>api('@pick',{filter}),folder=(path='')=>api('@folder',{path});
 const ready=()=>S.models.shared.ok&&(S.models.int8.ok||S.models.bf16.ok);
-const modelName=()=>S.models.int8.ok?'INT8 Hybrid':S.models.bf16.ok?'BF16':'等待配置';
+const modelName=()=>ready()?modelManager.name():'等待配置';
 const isEditor=()=>['clone','multi','design','srt'].includes(page);
 const active=()=>S.jobs.find(j=>j.id===S.active);
 const pageMode=m=>['advanced','basic'].includes(m)?'clone':m;
@@ -112,24 +116,22 @@ function frame(){
  const memoryText=pct(m.ram)+(memory&&innerWidth>=1400?' · '+memory:'');
  $('footer').innerHTML=`<span class="ell"><i class="dot ${ok?'ok':''}"></i>引擎 ${esc(S.engine)}</span><span class="grow ell">${esc(g.name||'正在检测显卡')}</span>
  ${metric('CPU','cpu',pct(m.cpu))}${metric('内存','ram',memoryText,memory?'系统内存 '+memory:'系统内存')}${metric('GPU','gpu',pct(g.load))}${metric('显存','vram',g.total?gb(vram,g.total):'—')}`;
- $('#activity').innerHTML=cur?`<div class="spread">${ico('sound')} 正在处理 <strong class="ell">${esc(cur.name)}</strong><progress class="grow" value="${cur.done}" max="${cur.total}"></progress> ${cur.done} / ${cur.total}　查看队列 ${ico('arrow')}</div>`:'';
+ $('#activity').innerHTML=cur?`<div class="spread">${ico(cur.mode==='image'?'image':'sound')} 正在处理 <strong class="ell">${esc(cur.name)}</strong><progress class="grow" ${cur.mode==='image'?'':'value="'+cur.done+'"'} max="${cur.total}"></progress> ${cur.mode==='image'?'图像编辑':cur.done+' / '+cur.total}　查看队列 ${ico('arrow')}</div>`:'';
  $('#activity').onclick=()=>nav('queue');
  if($('#engineBadge'))$('#engineBadge').innerHTML=pill((page==='api'?'引擎 ':'')+S.engine,ok);
- if($('#downloadState'))$('#downloadState').innerHTML=`<span>${esc(S.transfer.msg||'可校验已下载文件或修复缺失文件。')}</span> ${S.transfer.busy?`<progress value="${S.transfer.percent}" max="100"></progress> ${S.transfer.percent}%`:''}`;
- if($('#modelState'))$('#modelState').innerHTML=modelState();
+ if(page==='settings')preferences.refresh();
  if($('#runtimeNotice'))$('#runtimeNotice').hidden=S.runtime;
  updateFrame();
  if(page==='engine'&&ok&&!$('#comfy'))draw();
  if(page==='home'&&$('#taskInfo'))$('#taskInfo').innerHTML=taskInfo();
- if(page==='queue'){
-  const key=JSON.stringify([S.jobs,S.historyCount]);if(lastJobs!==key){lastJobs=key;queueRefresh()}
- }
+ if(page==='queue')queueRefresh(false)
 }
 async function tick(){
  if(working)return;working=true;
  try{
-  const prev=S;S=await api('status',{history:page==='queue'?historyLimit:250,service:page==='api'});frame();
+  const prev=S;S=await api('status',page==='queue'?{history:historyLimit,category:historyCategory}:{service:page==='api'});frame();
   if(page==='api'&&S.service.stats)speechLive(S.service);
+  if(page==='image')imageDesk.live();
   if(S.jobs.some(j=>j.state==='done'&&j.mode==='asr'&&prev.jobs.some(b=>b.id===j.id&&b.state!=='done'))){C=await api('config');toast('转录已完成，音色库已更新');if(page==='voices'&&!$('dialog').open)draw()}
   if(selectedJob){
    const j=S.jobs.find(i=>i.id===selectedJob);
@@ -160,13 +162,13 @@ function brandWave(){
 function taskInfo(){
  const j=active(),n=S.jobs.filter(j=>j.state==='queued').length;
  return `<div class="item"><span class="ic mint">${ico('engine')}</span><div class="grow">本地引擎<p class="small">ComfyUI</p></div>${pill(S.engine,S.engine==='已就绪')}</div>
- <div class="item"><span class="ic violet">${ico('chip')}</span><div class="grow">语音模型<p class="small">${modelName()}</p></div>${btn('nav',ready()?'管理':'去配置','','tiny '+(ready()?'':'soft'),'settings')}</div>
+ <div class="item"><span class="ic violet">${ico('chip')}</span><div class="grow">语音模型<p class="small">${modelName()}</p></div>${btn('prefPage',ready()?'管理':'去配置','','tiny '+(ready()?'':'soft'),'models')}</div>
  <div class="item"><span class="ic sky">${ico('queue')}</span><div class="grow">任务队列<p class="small">${j?'正在生成 '+esc(j.name):'当前空闲'} · ${n} 项等待</p></div>${btn('nav','查看','','tiny','queue')}</div>`
 }
 function home(){
  return `<div class="container stack home">
- <div class="hero glass">${brandWave()}<div class="eyebrow">${ico('sound')} VOICE WORKSPACE</div>
- <h2>欢迎使用 <b>QF Voice Studio</b></h2><p>从一段文字、一条音轨或一份字幕开始创作。</p>
+ <div class="hero glass">${brandWave()}<div class="eyebrow">${ico('sound')} CREATIVE WORKSPACE</div>
+ <h2>欢迎使用 <b>QF STUDIO</b></h2><p>从一段台词、一份字幕或一张图片开始创作。</p>
  <div class="row">${btn('new','新建工程','plus','primary')}${btn('open','打开工程','folder')}${btn('srtImport','导入字幕','up')}</div></div>
  <div class="section"><h3>开始创作</h3><div class="four">${[['clone','sky','根据参考录音还原声音'],['design','violet','用文字描述想要的声音'],['multi','pink','为每句台词分配角色'],['srt','mint','按时间轴同步生成配音']].map(([id,c,t])=>`<button class="tile ${c}" data-do="nav" data-v="${id}"><span class="box glass card-face"><span class="ic">${ico(id)}</span><div><strong>${pages[id]}</strong><p>${t}</p></div><span class="arrow">${ico('arrow')}</span></span></button>`).join('')}</div></div>
  <div class="dashboard"><div class="box glass"><div class="spread"><h3>最近工程</h3>${btn('open','浏览文件','folder','link small')}</div>
@@ -186,7 +188,7 @@ function releaseCard(){
  hoverCard=null
 }
 function trackLight(){
- if(tracking&&canTilt.matches&&!tiltFrame)tiltFrame=requestAnimationFrame(tiltCard)
+ if(tracking&&canTilt.matches&&!document.documentElement.classList.contains('still')&&!tiltFrame)tiltFrame=requestAnimationFrame(tiltCard)
 }
 function tiltCard(){
  tiltFrame=0;
@@ -225,40 +227,105 @@ window.addEventListener('resize',trackLight);
 canTilt.addEventListener('change',stopTracking);
 new MutationObserver(trackLight).observe($('dialog'),{attributes:true,attributeFilter:['open']});
 
-function nav(id){
- if(!pages[id])return;
- if(['clone','design','multi','srt'].includes(id)&&(!doc||pageMode(doc.mode)!==id)){
-  if(doc&&dirty)autosave();
-  doc=drafts[id]?.doc||fresh(id);path=drafts[id]?.path||'';dirty=false
+const drafts={},voicePositions={};
+let lastVoicePage='clone';
+try{
+ const saved=localStorage.getItem('lastVoicePage');
+ if(inVoice(saved))lastVoicePage=saved
+}catch{} // The current session still remembers the page if storage is disabled.
+function setupNavigation(){
+ $('nav').innerHTML=Object.entries(sidebar).map(([id,n])=>(id==='sound'?'<div class="groupTitle">创作工具</div>':id==='queue'?'<div class="groupTitle">管理</div>':'')+`<button title="${n}" data-do="nav" data-v="${id}">${ico(id)}<span>${n}</span></button>`).join('');
+ $('#bottom').innerHTML=`<button data-do="tools" title="音频工具">${ico('tool')}<span>音频工具</span></button><button data-do="logs" title="日志与终端">${ico('log')}<span>日志与终端</span></button>`;
+ const strip=$('.voice-strip');
+ strip.innerHTML=Object.entries(voicePages).map(([id,n])=>`<button id="tab-${id}" role="tab" aria-controls="voicePanel" data-do="nav" data-v="${id}">${ico(id)}<span>${n}</span></button>`).join('');
+ strip.style.setProperty('--count',strip.childElementCount);
+ strip.onkeydown=e=>{
+  const tabs=Array.from(strip.children),i=tabs.indexOf(e.target),n=tabs.length;
+  const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+  if(next==null||e.altKey||e.ctrlKey||e.metaKey)return;
+  e.preventDefault();tabs[next].focus({preventScroll:true});tabs[next].click()
+ };
+ new ResizeObserver(revealVoiceTab).observe($('#voiceTabs'))
+}
+function revealVoiceTab(){
+ const bar=$('#voiceTabs');
+ if(!bar.hidden&&bar.scrollWidth>bar.clientWidth)$('#tab-'+page)?.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function updateNavigation(){
+ const voice=inVoice(page),section=voice?'sound':page;
+ const old=$('nav .sel'),current=$(`nav [data-v="${section}"]`);
+ if(old!==current){
+  const from=old?.offsetTop;
+  old?.classList.remove('sel','enter');old?.removeAttribute('aria-current');
+  current.classList.add('sel');current.setAttribute('aria-current','page');
+  if(old){
+   current.style.setProperty('--from-y',(from-current.offsetTop)+'px');
+   current.classList.add('enter')
+  }
  }
+ $('#pageName').textContent=sidebar[section];
+ $('#voiceTabs').hidden=!voice;
+ if(!voice)return;
+ const strip=$('.voice-strip');
+ for(const [i,tab] of Array.from(strip.children).entries()){
+  const selected=tab.dataset.v===page;
+  tab.setAttribute('aria-selected',selected);tab.tabIndex=selected?0:-1;
+  if(selected)strip.style.setProperty('--active',i)
+ }
+ revealVoiceTab()
+}
+const voiceScrollAreas=['main','#script','.cast-rows','.clips','.rlist','#marketRows'];
+function saveVoicePosition(){
+ const scroll={};
+ for(const key of voiceScrollAreas)if($(key))scroll[key]=$(key).scrollTop;
+ voicePositions[page]={scroll,open:$$('.controls details').map(d=>d.open)}
+}
+function restoreVoicePosition(){
+ const state=voicePositions[page];
+ if(!state)return;
+ $$('.controls details').forEach((d,i)=>d.open=!!state.open[i]);
+ for(const [key,top] of Object.entries(state.scroll))if($(key))$(key).scrollTop=top;
+ delete voicePositions[page]
+}
+function nav(id){
+ if(page==='image'&&id!=='image')imageDesk.leave();
+ if(id==='sound')id=lastVoicePage;
+ if(!Object.hasOwn(pages,id))return;
  const changed=id!==page||!$('main>.container');
+ if(changed&&inVoice(page))saveVoicePosition();
+ if(inVoice(id)&&id!==lastVoicePage){
+  lastVoicePage=id;
+  try{localStorage.setItem('lastVoicePage',id)}catch{}
+ }
+ if(['clone','design','multi','srt'].includes(id)&&(!doc||pageMode(doc.mode)!==id)){
+  if(doc){remember();if(dirty)autosave().catch(err)}
+  doc=drafts[id]?.doc||fresh(id);path=drafts[id]?.path||'';dirty=!!drafts[id]?.dirty
+ }
  if(changed&&id==='api'){speechCfg=null;speechDetail=null}
- const previous=$('nav .sel')?.offsetTop;
  if(id!=='queue')historyLimit=250;
  page=id;draw();$('main').scrollTop=0;
- if(changed){
-  // A fresh draw during search, editing or a queue update must not replay the entrance.
-  const selected=$('nav .sel');
-  if(previous!=null)selected.style.setProperty('--from-y',(previous-selected.offsetTop)+'px');
-  selected.classList.add('enter');
-  if(id!=='engine')$('main>.container').classList.add('enter')
- }
+ try{localStorage.setItem('lastStudioPage',id)}catch{}
+ if(inVoice(id)&&id!=='community')restoreVoicePosition();
+ if(changed&&id!=='engine')$('main>.container').classList.add('enter')
 }
-const drafts={};
 function draw(){
  releaseCard();
- $('nav').innerHTML=Object.entries(pages).map(([id,n])=>(id==='clone'?'<div class="groupTitle">创作工具</div>':id==='queue'?'<div class="groupTitle">管理</div>':'')+`<button title="${n}" data-do="nav" data-v="${id}" ${page===id?'class="sel" aria-current="page"':''}>${ico(id)}<span>${n}</span></button>`).join('');
- $('#bottom').innerHTML=`<button data-do="tools" title="音频工具">${ico('tool')}<span>音频工具</span></button><button data-do="logs" title="日志与终端">${ico('log')}<span>日志与终端</span></button>`;
- $('#pageName').textContent=pages[page];
+ updateNavigation();
  $('#project').innerHTML=isEditor()?`<input id="pname" aria-label="工程名" value="${esc(doc.name)}" title="点击修改工程名"><small id="saved" title="${esc(path)}">${dirty?'尚未保存':path?'已保存':'本地工程'}</small>`:'';
  $('#head').innerHTML=isEditor()?btn('new','新建','plus','link')+btn('open','打开','folder','link')+btn('save','保存','save','link')+btn('saveAs','另存为','file','link')+btn('export','导出','down','primary'):`<span id="engineBadge">${pill((page==='api'?'引擎 ':'')+S.engine,S.engine==='已就绪')}</span>${btn('nav','音色库','voices','', 'voices')}`;
- $('main').innerHTML=page==='community'?communityPage():page==='home'?home():isEditor()?editor():page==='queue'?queue():page==='api'?speechPage():page==='settings'?settings():page==='engine'?enginePage():voices();
+ $('main').innerHTML=page==='image'?imageDesk.page():page==='community'?communityPage():page==='home'?home():isEditor()?editor():page==='queue'?queue():page==='api'?speechPage():page==='settings'?settings():page==='engine'?enginePage():voices();
+ if(page==='image')imageDesk.init();
+ if(page==='settings')preferences.init();
+ if(inVoice(page)){
+  const panel=$('main>.container');
+  panel.id='voicePanel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','tab-'+page)
+ }
  if(isEditor())editorInit();if(page==='voices')voicesInit();if(page==='queue')queueInit();if(page==='api')speechInit();
  renderPlayer();
  trackLight()
 }
 Object.assign(act,{
- nav,reveal:path=>api('@reveal',{path}),
+ nav:id=>{if(id!==page&&!(id==='sound'&&inVoice(page)))nav(id)},reveal:path=>api('@reveal',{path}),
  play:async (file,label)=>{
    const title=typeof label==='string'?label:last(file);
   const url=await api('@media',{path:file});
@@ -288,12 +355,10 @@ $('#collapse').innerHTML=ico('menu');$('#collapse').onclick=()=>{
  $('#collapse').title=small?'展开侧栏':'折叠侧栏';
  $('#collapse').setAttribute('aria-label',$('#collapse').title)
 };
-function appearance(){
- document.documentElement.style.setProperty('--blue',C.opts.color||'#545aea');
- document.documentElement.style.setProperty('--accent',C.opts.accent||'#7864fa')
-}
 async function closeApp(quit=false){
  if($('dialog').open)finish('');
+ await preferences.flush();
+ await imageDesk.flush();
  if(dirty)await autosave();
  if(S.active||S.transfer.busy||S.update.busy||S.service?.on||S.jobs.some(j=>j.state==='queued')){
   let v=quit?'ask':C.opts.closeMode||'ask';
@@ -308,8 +373,11 @@ async function closeApp(quit=false){
 }
 window.addEventListener('DOMContentLoaded',async()=>{
  try{
-  await sync();appearance();nav(C.opts.start||'home');frame();
-  setInterval(tick,1500);setInterval(()=>{if(dirty)autosave()},30000);
+  await sync();preferences.apply();setupNavigation();
+  let initial=C.opts.start;
+  if(initial==='last')try{initial=localStorage.getItem('lastStudioPage')}catch{}
+  nav(Object.hasOwn(pages,initial)?initial:'home');frame();
+  setInterval(tick,1500);preferences.autosaveTimer();
   api('@ready',{caption:CSS.supports('app-region','drag')||CSS.supports('-webkit-app-region','drag')});
   if(!C.opts.setup)wizard();
   else if(S.jobs.some(j=>j.state==='interrupted')&&await ask('发现中断的任务','打开队列，选择从上次进度继续或取消。'))nav('queue')

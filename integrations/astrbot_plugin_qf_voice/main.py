@@ -1,4 +1,4 @@
-"""QF Voice Studio bridge for a local Windows AstrBot / OneBot instance."""
+"""QF STUDIO bridge for a local Windows AstrBot / OneBot instance."""
 import base64
 import hashlib
 import json

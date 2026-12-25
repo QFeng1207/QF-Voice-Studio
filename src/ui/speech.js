@@ -33,11 +33,12 @@ function speechPage(){
  <div class="two">${field('服务端口',`<input id="speechPort" type="number" min="1024" max="65535" value="${c.port}">`)}${field('默认模型',`<select id="speechModel">${opt({int8:'INT8 Hybrid',bf16:'BF16'},c.model)}</select>`)}</div>
  ${field('默认 API 音色',`<select id="speechDefault"><option value="">自动选择已授权音色</option>${opt(names,c.default)}</select>`)}
  <div class="two">${field('空闲释放显存（分钟，0 为关闭）',`<input id="speechIdle" type="number" min="0" max="240" value="${c.idle}">`)}${field('音频缓存时间（分钟）',`<input id="speechTtl" type="number" min="1" max="1440" value="${c.ttl}">`)}</div>
+ ${C.opts.unloadAfterTask?'<small>已开启生成后自动卸载。每次 API 合成后立即释放模型，空闲计时仅用于预热。</small>':''}
  <div class="two">${check('speechLogin','登录 Windows 时启动工作室',speechLogin)}${check('speechAuto','启动工作室时开启 API',c.auto)}${check('speechPreload','开启 API 时预热模型',c.preload)}${check('speechFast','短请求优先',c.fast)}</div>
  <div class="row wrap">${btn('speechSave','保存服务配置','save','primary')}<small>更换端口前需先停止服务。</small></div></div>
  <div class="box glass stack"><div class="spread"><h3>接口测试</h3>${btn('speechTab','查看记录','clock','tiny','records')}</div>
  ${field('测试音色',`<select id="speechTestVoice"><option value="">默认音色</option>${opt(names,'')}</select>`)}
- ${field('测试文本','<textarea id="speechText" rows="4" maxlength="1000">你好，欢迎使用 QF Voice Studio。</textarea>')}
+ ${field('测试文本','<textarea id="speechText" rows="4" maxlength="1000">你好，欢迎使用 QF STUDIO。</textarea>')}
  ${btn('speechTest','发送测试请求','play','primary')}
  <div class="notice">${Object.keys(names).length?'测试音频只在本机播放。接入 QQ 时，在「应用与配对」中授权 AstrBot。':'先在「音色映射」选一段带转录的样本，然后启动服务。'}</div></div>
  </section>

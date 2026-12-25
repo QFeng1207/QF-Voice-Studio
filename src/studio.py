@@ -5,6 +5,7 @@ import audio,assets
 from engine import Engine,APP,run,gpu,NODES
 from speech_api import SpeechService
 from community import Community, GAMES
+from image_editor import ImageEditor
 
 def uid():return uuid.uuid4().hex
 def dump(x):return json.dumps(x,ensure_ascii=False,allow_nan=False)
@@ -27,6 +28,12 @@ def textfile(p):
 def needed(doc,i):
     return doc.get('redo') is None or i in doc['redo']
 HISTORY="state IN ('done','failed','cancelled')"
+def history_filter(category):
+    if category=='all':return HISTORY
+    if category=='image':return HISTORY+" AND mode='image'"
+    if category=='audio':return HISTORY+" AND mode IS NOT 'image'"
+    raise ValueError('无效的历史记录分类')
+
 def role_names(lib):
     # Preserve exact matches, and only accept unambiguous short names.
     names={r['name']:r.get('default','') for r in lib['roles']}
@@ -89,12 +96,12 @@ class Studio:
     def __init__(self,config,check_updates=False):
         self.config=Path(config)
         self.opts=read(self.config,{})
-        self.opts.setdefault('githubAuth',True)
         self.data=Path(self.opts.get('root',self.config.parent/'QF Voice Studio Data')).resolve()
         hint=APP/'local-models.path'
         if not self.opts and hint.is_file():
             candidate=Path(hint.read_text(encoding='utf-8-sig').strip())
             if candidate.is_dir():self.opts['models']=str(candidate)
+        self.opts.setdefault('githubAuth',False)
         self.paths={k:Path(self.opts.get(k,self.data/k)).resolve() for k in 'models voices projects outputs presets workflows database cache logs backups'.split()}
         for k,p in self.paths.items():
             if k!='models' or not p.exists():p.mkdir(exist_ok=True,parents=True)
@@ -123,6 +130,8 @@ class Studio:
         UPDATE jobs SET state='interrupted' WHERE state IN ('working','queued','pausing');
         UPDATE jobs SET state='cancelled' WHERE state='cancelling';""")
         self.running=None
+        self.idle_since=0
+        self.release_error=''
         self.ctrl=''
         self.engine=Engine(self.data,self.paths['models'],port=self.opts.get('port',0),paths=self.paths)
         self.templates=self.paths['workflows']/'default/workflows'
@@ -131,6 +140,7 @@ class Studio:
             if not (self.templates/p.name).exists():shutil.copyfile(p,self.templates/p.name)
         self.speech=SpeechService(self,read,write)
         self.community=Community(self)
+        self.images=ImageEditor(self,read,write)
         self.community.portraits(self.lib['roles'])
         self.worker_thread=threading.Thread(target=self.worker,daemon=True)
         self.worker_thread.start()
@@ -196,21 +206,29 @@ class Studio:
     def configinfo(self):
         return dict(opts=dict(self.opts,root=str(self.data)),paths={k:str(v) for k,v in self.paths.items()},lib=self.lib,presets=read(self.presets,{}),casts=read(self.casts,{}),
             recent=[dict(row) for row in self.db.execute('SELECT * FROM projects ORDER BY stamp DESC LIMIT 12')],
-            recovery=[str(f) for f in sorted(self.paths['backups'].glob('auto-*.qfv'),reverse=True)][:10],
-            templates=[f.name for f in (APP/'templates').glob('*.json')],version=assets.VERSION,repo=assets.REPO,runtimeBytes=assets.RUNTIME['bytes'])
-    def status(self,history=250,service=False):
+            recovery=[str(f) for f in sorted(self.paths['backups'].glob('auto-*.qfv'),reverse=True)][:self.opts.get('backupCount',10)],
+            templates=[f.name for f in (APP/'templates').glob('*.json')],version=assets.BUILD.get('display',assets.VERSION),repo=assets.REPO,
+            runtimeVersion=assets.RUNTIME.get('release',assets.VERSION),runtimeBytes=assets.RUNTIME['bytes'])
+    def model_inventory(self):
+        return assets.inventory(self.paths['models'],self.transfer.damaged)
+    def status(self,history=250,service=False,category='all'):
+        where=history_filter(category)
+        count,images=self.db.execute(f"SELECT count(*),count(*) FILTER (WHERE mode='image') FROM jobs WHERE {HISTORY}").fetchone()
+        # Keep recent completions visible to the editor and transcription listeners across filters.
+        recent=f'OR id IN (SELECT id FROM jobs WHERE {HISTORY} ORDER BY id DESC LIMIT 250)' if category!='all' else ''
         jobs=[dict(r) for r in self.db.execute(f"""SELECT id,state,stamp,name,mode,done,total,output,error,started,elapsed FROM jobs
-        WHERE NOT ({HISTORY}) OR id IN (SELECT id FROM jobs WHERE {HISTORY} ORDER BY id DESC LIMIT ?)
+        WHERE NOT ({HISTORY}) OR id IN (SELECT id FROM jobs WHERE {where} ORDER BY id DESC LIMIT ?) {recent}
         ORDER BY CASE WHEN state IN ('working','pausing','cancelling') THEN 0 WHEN state='queued' THEN 1 WHEN state IN ('paused','interrupted') THEN 2 ELSE 3 END,
         CASE WHEN state='queued' THEN rank ELSE -id END""",(max(1,int(history)),))]
-        count=self.db.execute(f'SELECT count(*) FROM jobs WHERE {HISTORY}').fetchone()[0]
-        return dict(jobs=jobs,historyCount=count,service=self.speech.status(service),engine=self.engine.status(),url=self.engine.url,runtime=self.engine.py.exists(),models=assets.inventory(self.paths['models']),
-            transfer=self.transfer.info,update=self.update_status(),msg=self.statusmsg,meter=self.meter,free=shutil.disk_usage(self.paths['models']).free,active=self.running)
-    def clear_history(self,ids):
+        return dict(jobs=jobs,historyCount=count,historyCounts=dict(all=count,audio=count-images,image=images),
+            service=self.speech.status(service),engine=self.engine.status(),url=self.engine.url,runtime=self.engine.py.exists(),models=self.model_inventory(),
+            transfer=self.transfer.info,update=self.update_status(),msg=self.statusmsg,meter=self.meter,free=shutil.disk_usage(self.paths['models']).free,active=self.running,
+            releaseError=self.release_error,loadedModel=self.engine.lastmodel)
+    def clear_history(self,ids,category='all'):
         if not isinstance(ids,list) or any(type(i)!=int or i<1 for i in ids):raise ValueError('历史记录编号无效')
         with self.lock:
             # Retried tasks may have left history while the dialog was open.
-            return self.db.execute(f'DELETE FROM jobs WHERE {HISTORY} AND id IN (SELECT value FROM json_each(?))',(dump(ids),)).rowcount
+            return self.db.execute(f'DELETE FROM jobs WHERE {history_filter(category)} AND id IN (SELECT value FROM json_each(?))',(dump(ids),)).rowcount
     def snapshot(self,ref):
         role=next((r for r in self.lib['roles'] if r['id']==ref['role']),None)
         # Keep archived recordings independent, but save the latest name of a linked sample.
@@ -228,7 +246,7 @@ class Studio:
         if auto:
             dest=self.paths['backups']/('auto-'+str(time.time_ns())+'.qfv')
             write(dest,doc)
-            for old in sorted(dest.parent.glob('auto-*.qfv'),reverse=True)[10:]:
+            for old in sorted(dest.parent.glob('auto-*.qfv'),reverse=True)[self.opts.get('backupCount',10):]:
                 if re.fullmatch(r'auto-\d{17,21}\.qfv',old.name):old.unlink()
             return str(dest)
         suffix='.qfvz' if portable else '.qfv'
@@ -269,7 +287,7 @@ class Studio:
         item=dict(id=ident,role=roledata['id'],name=name,text=text,file=str(dest),time=timestamp(),size=dest.stat().st_size,used=0)
         self.lib['samples'].append(item)
         write(self.library,self.lib)
-        if not text and self.opts.get('autoASR',True) and assets.inventory(self.paths['models'])['asr']['ok'] and self.engine.py.exists():
+        if not text and self.opts.get('autoASR',True) and not self.needs_start() and self.model_inventory()['asr']['ok'] and self.engine.py.exists():
             self.transcribe(ident)
         return item
     def import_community(self,pack,files):
@@ -346,13 +364,16 @@ class Studio:
             write(self.library,lib)
             self.lib=lib
             return lib
+    def needs_start(self):
+        return self.opts.get('boot')=='manual' and self.engine.status()!='已就绪'
     def transcribe(self,ident):
         return self.submit(dict(name='转录音色',mode='asr',rows=[dict(voice=ident,text='转录')]))
     def submit(self,doc,priority=False):
+        if self.needs_start():raise ValueError('已设置手动启动，请先在引擎页启动 ComfyUI')
         if doc.get('mode') not in audio.NAMES:raise ValueError('请选择配音类型')
         rows=doc['rows']
         if not rows:raise ValueError('请添加台词')
-        inv=assets.inventory(self.paths['models'])
+        inv=self.model_inventory()
         asr=doc['mode']=='asr'
         single=doc['mode']=='srt' and doc.get('routing')=='single'
         if not self.engine.py.is_file():raise ValueError('请在设置中安装运行环境')
@@ -383,8 +404,10 @@ class Studio:
         count=sum(needed(doc,i) for i in range(len(rows)))
         if not count:raise ValueError('没有待重做的句子')
         doc['completed']=[]
+        return self.enqueue(doc,count,priority)
+    def enqueue(self,doc,count,priority=False):
         with self.lock:
-            write(self.library,self.lib)
+            if doc['mode']!='image':write(self.library,self.lib)
             rank=self.db.execute('SELECT '+('min' if priority else 'max')+'(rank) FROM jobs WHERE state="queued"').fetchone()[0] or 0
             serial=self.db.execute('UPDATE job_sequence SET last_id=last_id+1 RETURNING last_id').fetchone()[0]
             c=self.db.execute("INSERT INTO jobs(id,state,rank,stamp,name,mode,done,total,doc) VALUES(?,'queued',?,?,?,?,0,?,?)",
@@ -395,14 +418,31 @@ class Studio:
         j=self.db.execute('SELECT * FROM jobs WHERE id=?',(id,)).fetchone()
         if not j:raise ValueError('任务不存在')
         return j
+    def remove_image_version(self,project,version,job=None):
+        with self.lock:
+            if job is None:
+                # A version can outlive its queue history.
+                job=self.db.execute("""SELECT id,state,output FROM jobs WHERE mode='image'
+                    AND json_extract(doc,'$.project')=? AND json_extract(doc,'$.version')=?""",
+                    (project,version)).fetchone()
+            if job and job['state']!='done':raise ValueError('请等图片生成完成后再删除')
+            used=self.db.execute(f"""SELECT id FROM jobs WHERE mode='image' AND NOT ({HISTORY})
+                AND json_extract(doc,'$.project')=? AND json_extract(doc,'$.settings.base')=? LIMIT 1""",
+                (project,version)).fetchone()
+            if used:raise ValueError(f"任务 #{used['id']} 正在使用这张底图，请等任务完成或取消后再删除")
+            reset=self.images.remove_output(project,version,job)
+            if job:self.db.execute("UPDATE jobs SET output='' WHERE id=?",(job['id'],))
+            return reset
     def action(self,id,op,before=None):
         with self.lock:
-            state=self.getjob(id)['state']
+            job=self.getjob(id)
+            state=job['state']
             if id==self.running:
                 if op not in ('cancel','pause') or state=='cancelling':return
                 self.ctrl=op
                 self.db.execute('UPDATE jobs SET state=? WHERE id=?',('pausing' if op=='pause' else 'cancelling',id))
             elif op in ('resume','retry') and state in ('interrupted','paused','failed','cancelled'):
+                if self.needs_start():raise ValueError('已设置手动启动，请先在引擎页启动 ComfyUI')
                 self.db.execute("UPDATE jobs SET state='queued',error='' WHERE id=?",(id,))
                 self.wake.set()
             elif op in ('cancel','pause') and state in ('queued','interrupted','paused'):
@@ -414,11 +454,24 @@ class Studio:
                 self.db.executemany('UPDATE jobs SET rank=? WHERE id=?',enumerate(ids))
             elif op=='forget' and state in ('done','failed','cancelled'):
                 self.db.execute('DELETE FROM jobs WHERE id=?',(id,))
-            elif op=='removeOutput' and state=='done':
-                p=Path(self.getjob(id)['output'])
+            elif op=='removeOutput' and state=='done' and job['output']:
+                if job['mode']=='image':
+                    doc=json.loads(job['doc'])
+                    return self.remove_image_version(doc['project'],doc['version'],job)
+                p=Path(job['output'])
                 if p.is_file() and p.suffix.lower() in ('.wav','.flac','.mp3') and p.resolve().is_relative_to(self.paths['outputs']):
                     p.unlink()
                     self.db.execute("UPDATE jobs SET output='' WHERE id=?",(id,))
+    def release_models(self):
+        # Cleanup must not invalidate a finished output or stop the queue.
+        self.idle_since=0
+        if self.exit or not self.engine.lastmodel:return
+        try:
+            self.engine.free()
+            self.release_error=''
+        except Exception:
+            logging.exception('自动卸载模型失败')
+            self.release_error='自动卸载模型失败，可在引擎页手动释放显存。'
     def worker(self):
         while not self.exit:
             self.wake.wait(1)
@@ -427,12 +480,17 @@ class Studio:
                 job=self.db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY rank,id LIMIT 1").fetchone()
                 external=self.speech.take(bool(job))
                 if external:
+                    self.idle_since=0
                     self.running=-1
                     self.ctrl=''
                 elif not job:
                     self.wake.clear()
-                    continue
+                    delay=self.opts.get('idleMinutes',5)
+                    if not self.idle_since or not (self.opts.get('unloadAfterTask') or
+                            delay and time.monotonic()-self.idle_since>=delay*60):continue
+                    self.running=-1
                 else:
+                    self.idle_since=0
                     self.running=id=job['id']
                     self.ctrl=''
                     start=time.time()
@@ -440,16 +498,25 @@ class Studio:
             if external:
                 self.speech.render(external)
                 continue
+            if not job:
+                self.release_models()
+                self.running=None
+                continue
             doc=json.loads(job['doc'])
             state='done';error='';out=''
             try:
-                out=self.process(id,doc)
+                if doc['mode']=='image':
+                    out=self.images.render(doc,lambda:self.exit or bool(self.ctrl))
+                    self.db.execute('UPDATE jobs SET done=1 WHERE id=?',(id,))
+                else:out=self.process(id,doc)
             except InterruptedError:state='cancelled' if self.ctrl=='cancel' else ('interrupted' if self.exit else 'paused')
             except Exception as exc:
                 logging.exception('任务 %s',id)
                 state='interrupted' if self.exit else 'failed'
                 error=str(exc)[:600]
                 if 'out of memory' in error.lower():error='显存不足，请释放显存后重试。'+error
+            if self.opts.get('unloadAfterTask'):self.release_models()
+            elif self.engine.lastmodel:self.idle_since=time.monotonic()
             with self.lock:
                 self.db.execute("UPDATE jobs SET state=?,doc=?,output=?,error=?,elapsed=elapsed+? WHERE id=?",(state,dump(doc),out,error,time.time()-start,id))
                 self.running=None
@@ -463,7 +530,8 @@ class Studio:
             if not needed(doc,i) or i in done:continue
             if self.ctrl or abort():raise InterruptedError()
             g=self.meter.get('gpu',{})
-            if not self.engine.lastmodel and g and g['free']<1600:raise ValueError('可用显存不足 1.6 GB，请释放显存或关闭占用显存的程序后重试')
+            if not self.engine.lastmodel and g and g['free']<1600 and (gpu() or g)['free']<1600:
+                raise ValueError('可用显存不足 1.6 GB，请释放显存或关闭占用显存的程序后重试')
             ref=doc.get('reference') if doc['mode']=='srt' and doc.get('routing')=='single' else r.get('sample')
             result=self.engine.render(doc,r,ref,rows[i-1] if i else None,abort)
             if abort():raise InterruptedError()
@@ -509,7 +577,7 @@ class Studio:
             with socket.socket() as s:
                 s.bind(('127.0.0.1',e.preferred))
                 return '端口可用'
-        inv=assets.inventory(self.paths['models'])
+        inv=self.model_inventory()
         return [test('NVIDIA 显卡与驱动',lambda:g and g['name']+' · '+g['driver']),test('CUDA 与 PyTorch',cuda),
             test('ComfyUI 引擎',lambda:e.py.exists() and (e.base/'ComfyUI/main.py').exists() and e.status()),
             test('自定义节点',nodes),test('模型文件',lambda:inv['shared']['ok'] and (inv['int8']['ok'] or inv['bf16']['ok']) and '大小匹配，可在向导校验哈希'),
@@ -520,10 +588,13 @@ class Studio:
         e=self.engine
         if cmd=='status':return self.status(**a)
         if cmd=='community':return self.community.call(a)
+        if cmd=='image':return self.images.call(a)
         if cmd=='speechConfig':return self.speech.settings()
         if cmd=='speechControl':return self.speech.update(a['op'],a.get('data',{}))
-        if cmd=='historyIds':return [r[0] for r in db.execute(f'SELECT id FROM jobs WHERE {HISTORY}')]
-        if cmd=='clearHistory':return self.clear_history(a['ids'])
+        if cmd=='historyIds':
+            where=history_filter(a.get('category','all'))
+            return [r[0] for r in db.execute(f'SELECT id FROM jobs WHERE {where}')]
+        if cmd=='clearHistory':return self.clear_history(a['ids'],a.get('category','all'))
         if cmd=='config':return self.configinfo()
         if cmd=='detect':
             found=[]
@@ -535,9 +606,32 @@ class Studio:
             return found
         if cmd=='settings':
             opts=a['opts']
+            for key in ('autoASR','bottomPlayer','metrics','motion','unloadAfterTask','imageReference','imageChain','retryLock'):
+                if key in opts and type(opts[key])!=bool:raise ValueError('开关选项无效')
+            for key,choices in {'idleMinutes':(0,5,15,30),'backupCount':(5,10,20,30,50),
+                    'autosaveSeconds':(15,30,60,180,300),'imageEdge':(512,768,1024,1280,1536,2048)}.items():
+                if key in opts and (type(opts[key])!=int or opts[key] not in choices):raise ValueError('设置值无效')
+            if 'glass' in opts and (type(opts['glass'])!=int or not 0<=opts['glass']<=100):raise ValueError('玻璃透明度无效')
+            for key in ('color','accent'):
+                if key in opts and not re.fullmatch('#[0-9a-fA-F]{6}',str(opts[key])):raise ValueError('配色无效')
+            for key,values in {'theme':('system','light','dark'),'boot':('auto','lazy','manual'),
+                    'start':('home','last','clone','voices','community','design','multi','srt','image','queue','api','engine','settings'),
+                    'closeMode':('ask','tray','exit'),'cloneMode':('advanced','basic')}.items():
+                if key in opts and opts[key] not in values:raise ValueError('设置选项无效')
+            if 'naming' in opts and (not isinstance(opts['naming'],str) or len(opts['naming'])>160):
+                raise ValueError('成品命名模板最多 160 个字')
+            defaults=opts.get('defaults')
+            if defaults is not None and (not isinstance(defaults,dict) or defaults.get('model','int8') not in ('int8','bf16')):
+                raise ValueError('默认语音模型无效')
+            if defaults:
+                if defaults.get('format','wav') not in ('wav','flac','mp3'):raise ValueError('默认格式无效')
+                for key,lo,hi in [('speed',.5,2),('gap',0,10)]:
+                    if key in defaults and (type(defaults[key]) not in (float,int) or not lo<=defaults[key]<=hi):
+                        raise ValueError('默认语速或间隔无效')
             if 'updates' in opts and opts['updates'] not in ('check','manual','download'):raise ValueError('更新方式无效')
             if 'githubAuth' in opts and type(opts['githubAuth'])!=bool:raise ValueError('授权选项无效')
-            if not 0<=int(opts.get('port',0))<65536:raise ValueError('端口必须为 0 至 65535')
+            if 'port' in opts and (type(opts['port'])!=int or not 0<=opts['port']<65536):
+                raise ValueError('端口必须为 0 至 65535 的整数')
             if 'models' in opts:
                 p=assets.choose(opts['models'])
                 opts['models']=str(p)
@@ -546,17 +640,16 @@ class Studio:
                     if not p.exists():p.mkdir(parents=True)
                     e.stop()
                     e.models=self.paths['models']=p
+                    if self.transfer.info.get('job'):self.transfer=assets.Transfer()
+            write(self.config,{**self.opts,**opts})
             self.opts.update(opts)
-            write(self.config,self.opts)
+            if 'unloadAfterTask' in opts or 'idleMinutes' in opts:self.wake.set()
             if ('boot' in opts or 'models' in opts) and not self.transfer.info['busy'] and self.opts.get('boot','auto')=='auto' and self.engine.py.exists() and e.status()=='未启动':background(self.boot)
             return self.configinfo()
         if cmd=='parse':
             return audio.parse(a['doc'],role_names(self.lib))
         if cmd=='readText':return textfile(Path(a['path']))
-        if cmd=='submit':
-            if self.opts.get('boot')=='manual' and self.engine.status()!='已就绪':
-                raise ValueError('已设置手动启动，请先在引擎页启动 ComfyUI')
-            return self.submit(**a)
+        if cmd=='submit':return self.submit(**a)
         if cmd=='job':return json.loads(self.getjob(a['id'])['doc'])
         if cmd=='action':return self.action(**a)
         if cmd=='save':return self.save(**a)
@@ -610,8 +703,12 @@ class Studio:
             write(dest,presets)
             return presets
         if cmd=='models':
-            if a.get('repair') and self.running:raise ValueError('请等待当前生成结束')
-            self.transfer.launch(self.transfer.models,self.paths['models'],**a)
+            groups,repair=a.get('groups'),a.get('repair')
+            if not isinstance(groups,list) or not groups or any(k not in ('int8','bf16','shared','asr') for k in groups):
+                raise ValueError('请选择有效的模型')
+            if type(repair)!=bool:raise ValueError('请选择下载或校验')
+            if repair and self.running:raise ValueError('请等待当前生成结束')
+            self.transfer.launch(self.transfer.models,self.paths['models'],groups,repair,job=dict(groups=groups,repair=repair))
             return
         if cmd=='pauseDownload':self.transfer.stop.set();return
         if cmd=='runtime':
@@ -640,7 +737,9 @@ class Studio:
                 background(self.boot)
             elif self.running:raise ValueError('请先暂停正在执行的任务')
             elif a['op']=='stop':e.stop()
-            elif a['op']=='free':e.free()
+            elif a['op']=='free':
+                e.free()
+                self.release_error=''
             return
         if cmd=='restore':
             name=Path(a['name']).name
@@ -678,17 +777,24 @@ if __name__=='__main__':
     # Serialize account changes and cloud transfers without stalling local editing and playback.
     network=ThreadPoolExecutor(max_workers=1)
     portraits=ThreadPoolExecutor(max_workers=3)
+    edits=ThreadPoolExecutor(max_workers=1)
+    vision=ThreadPoolExecutor(max_workers=1)
     try:
         for line in sys.stdin:
             msg=json.loads(line)
             args=msg.get('args') or {}
             local=isinstance(args,dict) and (args.get('op')=='status' or
                 (args.get('scope')=='local' and args.get('op') in ('list','play','download')))
-            if msg['cmd']=='community' and args.get('op')=='portrait':portraits.submit(respond,msg)
+            if msg['cmd']=='image':
+                (vision if args.get('op') in ('optimize','test','preview','check') else edits).submit(respond,msg)
+            elif msg['cmd']=='action' and args.get('op')=='removeOutput':edits.submit(respond,msg)
+            elif msg['cmd']=='community' and args.get('op')=='portrait':portraits.submit(respond,msg)
             elif msg['cmd']=='community' and not local:network.submit(respond,msg)
             else:respond(msg)
             if studio.exit:break
     finally:
         network.shutdown(wait=False,cancel_futures=True)
         portraits.shutdown(wait=False,cancel_futures=True)
+        edits.shutdown(wait=False,cancel_futures=True)
+        vision.shutdown(wait=False,cancel_futures=True)
         studio.close()

@@ -1,6 +1,6 @@
-# 在 QQ 中使用 QF Voice Studio
+# 在 QQ 中使用 QF STUDIO
 
-本插件面向同一 Windows 账户下运行的 QF Voice Studio 0.1.1 和 AstrBot 4.29.4，使用 QQ 的 OneBot v11（aiocqhttp）适配器。QQ 登录、消息通道和 DeepSeek 对话由现有机器人负责。插件不会登录账号、修改对话提供商或打开外部端口。
+本插件面向同一 Windows 账户下运行的 QF STUDIO v3.0 和 AstrBot 4.29.4，使用 QQ 的 OneBot v11（aiocqhttp）适配器。QQ 登录、消息通道和 DeepSeek 对话由现有机器人负责。插件不会登录账号、修改对话提供商或打开外部端口。
 
 ## 首次使用
 

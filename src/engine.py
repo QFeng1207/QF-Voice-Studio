@@ -4,7 +4,8 @@ from pathlib import Path
 APP=Path(__file__).resolve().parent
 HIDDEN=0x08000000
 MODELS={'int8':'int8 hybrid (recommended)','bf16':'bf16 (best quality)'}
-NODES=['ComfyUI-Breeze-TTS-2','ComfyUI-Drama3','comfyui-yzytalk','ComfyUI-Easy-Use','comfyui-pixaroma']
+NODES=['ComfyUI-Breeze-TTS-2','ComfyUI-Drama3','comfyui-yzytalk','ComfyUI-Easy-Use','comfyui-pixaroma','ComfyUI-KJNodes']
+IMAGE_NODES='comfyui-inpaint-cropandstitch'
 def run(args,**kw):
     p=subprocess.run(args,creationflags=HIDDEN,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**kw)
     if p.returncode: raise ValueError(p.stderr.decode('utf-8','replace')[-500:] or f'组件退出 {p.returncode}')
@@ -22,6 +23,7 @@ class Engine:
         self.py=self.base/'python_embeded/python.exe'
         self.data=Path(data)
         self.models=Path(models).resolve()
+        self.image_models=None
         self.preferred=int(port)
         self.port=0
         paths=paths or {}
@@ -61,11 +63,17 @@ class Engine:
                 sock.bind(('127.0.0.1',self.preferred))
                 self.port=sock.getsockname()[1]
             cfg=self.cache/'model_paths.yaml'
-            cfg.write_text(json.dumps({'qf':{k:str(self.models/k) for k in ('breezetts2','asr')}}),encoding='utf8')
+            paths={'qf':{k:str(self.models/k) for k in ('breezetts2','asr')}}
+            if (APP/'image_nodes'/IMAGE_NODES/'__init__.py').is_file():
+                paths['qf']['custom_nodes']=str(APP/'image_nodes')
+            if self.image_models:
+                paths['qf_images']={k:str(self.image_models/k) for k in ('diffusion_models','text_encoders','vae')}
+                paths['qf_images']['is_default']=True
+            cfg.write_text(json.dumps(paths,ensure_ascii=False),encoding='utf8')
             cmd=[self.py,'-s','-B','ComfyUI/main.py','--listen','127.0.0.1','--port',str(self.port),
                 '--disable-auto-launch','--offline','--disable-metadata','--input-directory',self.inbox,'--output-directory',self.out,
                 '--temp-directory',self.cache/'temp','--user-directory',self.user,'--extra-model-paths-config',cfg,
-                '--disable-all-custom-nodes','--whitelist-custom-nodes',*NODES]
+                '--disable-all-custom-nodes','--whitelist-custom-nodes',*NODES,IMAGE_NODES]
             env=dict(os.environ,PYTHONUTF8='1',PYTHONIOENCODING='utf8',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',
                 HF_HUB_DISABLE_TELEMETRY='1',DO_NOT_TRACK='1',PATH=str(APP/'ffmpeg/bin')+';'+str(self.base/'rubberband')+';'+os.environ['PATH'])
             self.state='启动中'
@@ -97,7 +105,7 @@ class Engine:
     def free(self):
         if self.status()=='已就绪': self.api('/free',{'unload_models':True,'free_memory':True})
         self.lastmodel=''
-    def execute(self,graph,abort):
+    def execute(self,graph,abort,output='9'):
         self.start()
         if abort():raise InterruptedError()
         uid=self.api('/prompt',{'prompt':graph,'client_id':'qf-'+uuid.uuid4().hex})['prompt_id']
@@ -112,9 +120,9 @@ class Engine:
                 if result['status']['status_str']!='success':
                     errors=[m.get('exception_message','推理中止') for kind,m in result['status']['messages'] if kind.startswith('execution_error')]
                     raise ValueError((' '.join(errors) or '推理被中止')[-800:])
-                return result['outputs']['9']
+                return result['outputs'] if output is None else result['outputs'][output]
             time.sleep(.35)
-        raise TimeoutError('单段推理超时')
+        raise TimeoutError('本机引擎推理超时')
     def render(self,doc,row,ref=None,prev=None,abort=lambda:False):
         mode=doc['mode']
         model='asr' if mode=='asr' else doc['model']

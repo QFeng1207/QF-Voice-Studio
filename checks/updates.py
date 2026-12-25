@@ -43,8 +43,13 @@ def rejected(fn):
 
 def exercise(root):
     cfg=root/'settings.json'
-    studio.write(cfg,dict(boot='manual',updates='manual',setup=True,githubAuth=False,root=str(root)))
+    studio.write(cfg,dict(boot='manual',updates='manual',setup=True,root=str(root)))
     version=assets.VERSION.rsplit('.',1)[0]+'.'+str(int(assets.VERSION.split('.')[-1])+1)
+    if assets.BUILD.get('prerelease'):
+        release.update(tag_name='v'+assets.VERSION,assets=[asset('QF-Voice-Studio-'+assets.VERSION+'-Lite-x64.exe',b'stable',assets.VERSION)])
+        assert assets.latest()['new']
+        requests.clear()
+        print('PASS stable release supersedes the matching preview')
     name=f'QF-Voice-Studio-{version}-Lite-x64.exe'
     data=b'test fixture, never execute'*100
     item=asset(name,data,version)
@@ -55,6 +60,7 @@ def exercise(root):
         s.call('settings',dict(opts=dict(updates='check')))
         s.call('releases',dict(check=True))
         assert wait(s)['new'] and not s.release.get('ready') and len(requests)==1
+        assert not s.opts['githubAuth'] and not requests[0].has_header('Authorization')
         print('PASS manual mode and check-only mode')
         target=s.paths['cache']/name
         target.with_name(name+'.qf.part').write_bytes(data[:11])

@@ -1,0 +1,222 @@
+{
+  "674": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "720": {
+    "class_type": "InpaintCropImproved",
+    "inputs": {
+      "image": [
+        "674",
+        0
+      ],
+      "mask": [
+        "674",
+        1
+      ],
+      "downscale_algorithm": "bilinear",
+      "upscale_algorithm": "bicubic",
+      "preresize": false,
+      "preresize_mode": "ensure minimum resolution",
+      "preresize_min_width": 1024,
+      "preresize_min_height": 1024,
+      "preresize_max_width": 16384,
+      "preresize_max_height": 16384,
+      "mask_fill_holes": true,
+      "mask_expand_pixels": 50,
+      "mask_invert": false,
+      "mask_blend_pixels": 32,
+      "mask_hipass_filter": 0.1,
+      "extend_for_outpainting": false,
+      "extend_up_factor": 1,
+      "extend_down_factor": 1,
+      "extend_left_factor": 1,
+      "extend_right_factor": 1,
+      "context_from_mask_extend_factor": 1.2,
+      "output_resize_to_target_size": true,
+      "output_target_width": 768,
+      "output_target_height": 768,
+      "output_padding": "32",
+      "device_mode": "cpu (compatible)"
+    }
+  },
+  "706": {
+    "class_type": "DrawMaskOnImage",
+    "inputs": {
+      "image": [
+        "720",
+        1
+      ],
+      "mask": [
+        "720",
+        2
+      ],
+      "color": "0, 0, 255",
+      "device": "cpu"
+    }
+  },
+  "687": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "688": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": [
+        "687",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": 0.8,
+      "resolution_steps": 32
+    }
+  },
+  "685": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "qwen_image_2.1_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "675": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_bf16.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    }
+  },
+  "676": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+    }
+  },
+  "681": {
+    "class_type": "QwenImage21Cache",
+    "inputs": {
+      "model": [
+        "685",
+        0
+      ],
+      "device": "auto",
+      "dtype": "default"
+    }
+  },
+  "705": {
+    "class_type": "TextEncodeQwenImage21",
+    "inputs": {
+      "clip": [
+        "675",
+        0
+      ],
+      "images.image_1": [
+        "720",
+        1
+      ],
+      "images.image_2": [
+        "688",
+        0
+      ],
+      "vae": [
+        "676",
+        0
+      ],
+      "prompt": "",
+      "negative_prompt": "artifacts, gpt-image, washed-out colors, low quality, low resolution, AI slop, deviantart, sloppy lines, rough sketch, blurry, indistinct, missing fingers, badly drawn hands, wrong number of fingers",
+      "resolution": 0
+    }
+  },
+  "697": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "720",
+        1
+      ],
+      "vae": [
+        "676",
+        0
+      ]
+    }
+  },
+  "698": {
+    "class_type": "SetLatentNoiseMask",
+    "inputs": {
+      "samples": [
+        "697",
+        0
+      ],
+      "mask": [
+        "720",
+        2
+      ]
+    }
+  },
+  "679": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "681",
+        0
+      ],
+      "positive": [
+        "705",
+        0
+      ],
+      "negative": [
+        "705",
+        1
+      ],
+      "latent_image": [
+        "698",
+        0
+      ],
+      "seed": 0,
+      "steps": 25,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1
+    }
+  },
+  "678": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "679",
+        0
+      ],
+      "vae": [
+        "676",
+        0
+      ]
+    }
+  },
+  "668": {
+    "class_type": "InpaintStitchImproved",
+    "inputs": {
+      "stitcher": [
+        "720",
+        0
+      ],
+      "inpainted_image": [
+        "678",
+        0
+      ]
+    }
+  },
+  "670": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "668",
+        0
+      ]
+    }
+  }
+}

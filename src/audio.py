@@ -83,7 +83,7 @@ def convert(p,target,fmt):
     else:
         temp=target.parent/(uuid.uuid4().hex+'.'+fmt)
         try:
-            run([FF,'-nostdin','-v','error','-i',p,'-map_metadata','-1','-map_chapters','-1','-vn','-c:a',FORMATS[fmt],'-metadata','comment=Generated with QF Voice Studio / Breeze TTS 2',temp])
+            run([FF,'-nostdin','-v','error','-i',p,'-map_metadata','-1','-map_chapters','-1','-vn','-c:a',FORMATS[fmt],'-metadata','comment=Generated with QF STUDIO / Breeze TTS 2',temp])
             temp.rename(target)
         finally:temp.unlink(missing_ok=True)
     return str(target)

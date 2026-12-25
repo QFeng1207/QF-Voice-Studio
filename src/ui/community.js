@@ -120,7 +120,7 @@ return `<svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><defs><linea
      catalog=list;
      $('#catalog').innerHTML=`<div class="market-panels"><section class="box glass"><div class="spread"><input type="search" id="marketFind" class="grow" aria-label="搜索社区" placeholder="搜索游戏、角色、情绪或作者" value="${esc(query)}"><small id="marketCount"></small></div><div id="marketRows"></div></section><section class="box glass stack" id="marketInfo"></section></div>`;
      $('#marketFind').oninput=e=>{query=e.target.value;paint()};
-     paint()
+     paint();restoreVoicePosition()
    }catch(e){
      if(!here())return;
      catalog=[];$('#catalog').innerHTML=unavailable(e.message)

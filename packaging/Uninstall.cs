@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
+[assembly: System.Reflection.AssemblyProduct("QF STUDIO")]
+[assembly: System.Reflection.AssemblyTitle("QF STUDIO 卸载程序")]
 class RemoveDialog:Form{
     static string home,profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"QF Voice Studio");
     const string reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\QFVoiceStudio";
@@ -45,7 +47,7 @@ class RemoveDialog:Form{
         Directory.Delete(item,false);
     }
     RemoveDialog(){
-        Text="卸载 QF Voice Studio";Size=new Size(790,500);StartPosition=FormStartPosition.CenterScreen;
+        Text="卸载 QF STUDIO";Size=new Size(790,500);StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Microsoft YaHei UI",10);Padding=new Padding(20);
         var info=new Label{Text="勾选需要移除的项目。外部模型库与自定义数据目录始终保留。\n正在统计实际占用空间…",Height=76,Dock=DockStyle.Top};
         var go=new Button{Text="卸载选中内容",Dock=DockStyle.Bottom,Height=46,Enabled=false};
@@ -83,7 +85,7 @@ class RemoveDialog:Form{
                     if(i==0){
                         string manifest=Path.Combine(home,"qf-install.json");
                         Dictionary<string,object> map=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(manifest));
-                        if((string)map["name"]!="QF Voice Studio")throw new IOException("无效程序目录");
+                        if((string)map["name"]!="QF STUDIO")throw new IOException("无效程序目录");
                         foreach(string rel in (System.Collections.IEnumerable)map["files"]){
                             string p=Path.Combine(home,rel);
                             if(Safe(home,p)&&File.Exists(p))File.Delete(p);
@@ -99,15 +101,16 @@ class RemoveDialog:Form{
                         RemoveEmpty(home);
                         File.Delete(manifest);
                         if(!Directory.EnumerateFileSystemEntries(home).Any())Directory.Delete(home,false);
-                        foreach(var f in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){
-                            string link=Path.Combine(Environment.GetFolderPath(f),"QF Voice Studio.lnk");
+                        foreach(var f in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs})
+                        foreach(var label in new[]{"QF STUDIO","QF Voice Studio"}){
+                            string link=Path.Combine(Environment.GetFolderPath(f),label+".lnk");
                             if(File.Exists(link)){
                                 dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                                if(shell.CreateShortcut(link).TargetPath==Path.Combine(home,"QF Voice Studio.exe"))File.Delete(link);
+                                if(String.Equals((string)shell.CreateShortcut(link).TargetPath,Path.Combine(home,"QF STUDIO.exe"),StringComparison.OrdinalIgnoreCase))File.Delete(link);
                             }
                         }
                         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
-                            if(key!=null&&(string)key.GetValue("QFVoiceStudio")=="\""+Path.Combine(home,"QF Voice Studio.exe")+"\"")
+                            if(key!=null&&(string)key.GetValue("QFVoiceStudio")=="\""+Path.Combine(home,"QF STUDIO.exe")+"\"")
                                 key.DeleteValue("QFVoiceStudio",false);
                         }
                         Registry.CurrentUser.DeleteSubKeyTree(reg,false);
@@ -122,7 +125,7 @@ class RemoveDialog:Form{
         try{
             using(var key=Registry.CurrentUser.OpenSubKey(reg))home=key==null?"":(string)key.GetValue("InstallLocation");
             if(String.IsNullOrWhiteSpace(home)||!File.Exists(Path.Combine(home,"qf-install.json")))throw new IOException("未检测到注册的安装目录");
-            if(Process.GetProcessesByName("QF Voice Studio").Length>0)throw new IOException("请先退出 QF Voice Studio");
+            if(Process.GetProcessesByName("QF STUDIO").Length>0)throw new IOException("请先退出 QF STUDIO");
             if(args.Length==0){
                 if(!Inside(home,Application.ExecutablePath))throw new IOException("安装目录不匹配");
                 string exe=Path.Combine(Path.GetTempPath(),"QF-Uninstall-"+Guid.NewGuid().ToString("N")+".exe");

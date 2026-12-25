@@ -30,7 +30,7 @@ for i in range(count):
     frames[w or 256]=ico[p:p+n]
 assert sorted(frames)==[16,20,24,32,40,48,64,96,128,256]
 version=json.loads(Path('src/version.json').read_bytes())['version']
-for path in [Path('build/Studio/QF Voice Studio.exe'),Path('build/Studio/Uninstall.exe'),
+for path in [Path('build/Studio/QF STUDIO.exe'),Path('build/Studio/Uninstall.exe'),
              Path(f'dist/QF-Voice-Studio-{version}-Lite-x64.exe'),Path(f'dist/QF-Voice-Studio-{version}-Full-x64.exe')]:
     handle=load(str(path.resolve()),None,2)
     assert handle,path

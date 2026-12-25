@@ -97,16 +97,23 @@ with tempfile.TemporaryDirectory(dir=ROOT / "build") as work:
             ({"input": []}, 400),
         ]:
             call("/v1/audio/speech", test | bad, expected)
-        seen = []
+        seen, releases = [], []
 
         def render(doc, row, ref, prev, abort):
+            s.engine.lastmodel = doc["model"]
             seen.append((doc["instruction"], ref["id"]))
             gate.wait(6)
             if abort():
                 raise InterruptedError()
             return SOURCE
 
+        def free():
+            releases.append(s.engine.lastmodel)
+            s.engine.lastmodel = ""
+
         s.engine.render = render
+        s.engine.free = free
+        s.call("settings", {"opts": {"unloadAfterTask": True}})
         idem = {"Idempotency-Key": "example-1"}
         first_task = call("/api/v1/generate", test, 202, extra=idem)
         task_route = "/api/v1/tasks/" + first_task["id"]
@@ -121,6 +128,8 @@ with tempfile.TemporaryDirectory(dir=ROOT / "build") as work:
         gate.set()
         wait_for(lambda: call(task_route)["state"] in ("done", "failed"), 25)
         check(call(task_route)["state"] == "done", "asynchronous generation")
+        check(releases == ["int8"] and not s.engine.lastmodel, "API unloads once before returning completed audio")
+        s.call("settings", {"opts": {"unloadAfterTask": False}})
         wav = call(task_route + "/audio")
         check(call("/v1/audio/speech", test, extra=idem) == wav,
               "OpenAI-compatible audio response")
@@ -132,6 +141,7 @@ with tempfile.TemporaryDirectory(dir=ROOT / "build") as work:
         preview = update("preview", input="界面测试预览。", voice="fish", response_format="wav")
         check(Path(preview).is_file() and audio.inspect(preview)["duration"] > .3,
               "desktop API preview returns playable audio path")
+        check(releases == ["int8"] and s.engine.lastmodel == "int8", "API keeps model with unloading disabled")
         check(not s.status()["jobs"] and "今天一起" not in json.dumps(service.status(True), ensure_ascii=False)
               and "今天一起".encode("utf8") not in (root / "database/studio.db").read_bytes(),
               "chat text stays out of desktop history and database")

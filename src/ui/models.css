@@ -1,0 +1,67 @@
+#modelManager{container-type:inline-size;gap:14px}
+#modelManager h3{font-size:18px}
+#modelManager .tabs button{padding:5px 13px;font-size:13px}
+#modelManager .tabs svg,.model-path svg,.model-footer svg{width:16px;height:16px}
+.model-path{background:#dce7fe80;border:0;padding:0;border-radius:12px;font-size:13px}
+.model-path summary{display:flex;align-items:center;gap:9px;list-style:none;margin:0;padding:10px 13px;cursor:pointer}
+.model-path summary svg{color:var(--mute)}
+.model-path summary svg:last-child{transform:rotate(90deg)}
+.model-path[open] summary svg:last-child{transform:rotate(-90deg)}
+.model-path .spread{padding:0 13px 12px}
+.model-path .spread small{flex:1 1 240px;overflow-wrap:anywhere;user-select:text}
+.model-group{padding:16px 0 2px}
+.model-row{display:grid;grid-template-columns:35px minmax(0,1fr) 65px 100px 78px;align-items:center;gap:9px;padding:11px 0}
+.model-row+.model-row,.model-footer{border-top:1px solid var(--line)}
+.model-row .ic{width:35px;height:35px;border-radius:11px}
+.model-row .ic svg{width:19px;height:19px}
+.model-name{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere}
+.model-size,#modelFree,#modelSummary{font-variant-numeric:tabular-nums}
+.model-size{text-align:right;white-space:nowrap}
+.model-row label{justify-self:center;justify-content:center;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--mute);padding:6px 8px;border-radius:9px}
+.model-row input{width:15px;height:15px;margin:0;cursor:inherit}
+.model-row label:has(:checked),#sharedHint.included{color:var(--blue);font-weight:600}
+.model-row label:has(:disabled){opacity:.6;cursor:default}
+.model-row label:has(:enabled):hover,.model-download:has(:checked){background:color-mix(in srgb,var(--blue) 9%,transparent)}
+.model-default,.model-asr,#sharedHint{grid-column:4}
+.model-row .model-asr{font-size:12px;padding-inline:1px}
+.model-asr input{appearance:none;position:relative;width:31px;height:19px;border-radius:20px;background:var(--mute)}
+.model-asr input:checked{background:var(--blue)}
+.model-asr input::after{content:"";position:absolute;top:3px;left:3px;width:13px;height:13px;background:white;border-radius:50%}
+.model-asr input:checked::after{transform:translateX(12px)}
+.model-download,.model-ok{grid-column:5;justify-self:center}
+.model-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-size:12px;white-space:nowrap}
+.model-ok svg{width:15px;height:15px;stroke-width:2.25}
+#sharedHint{text-align:center;font-size:12px}
+#sharedHint.auto{grid-column:4/6;text-align:right;padding-right:11px}
+#imageModels .model-row{grid-template-columns:35px minmax(0,1fr) auto}
+#imageModels .model-ok{grid-column:3}
+.model-footer{padding-top:14px;margin-top:6px;font-size:13px}
+.model-footer .row{margin-left:auto;gap:7px}
+.model-footer button{font-size:13px;padding:7px 12px}
+.model-footer small{display:block;margin-top:2px}
+#modelSummary::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 7px 2px 0;background:var(--blue)}
+.model-sources{margin-top:13px}
+#downloadState progress{width:100%}
+#transferMessage{flex:1 1 180px;overflow-wrap:anywhere}
+@container(max-width:505px){
+ #modelState .model-row{grid-template-columns:minmax(0,1fr) 94px 68px;gap:1px 6px}
+ #modelState .ic,#modelState .model-name small{display:none}
+ #modelState .model-name{grid-column:1;grid-row:1}
+ .model-size{grid-column:1;grid-row:2;text-align:left}
+ .model-default,.model-asr,#sharedHint{grid-column:2;grid-row:1/3}
+ .model-download,#modelState .model-ok{grid-column:3;grid-row:1/3}
+ #sharedHint.auto{grid-column:2/4}
+ .model-footer button{padding:6px 10px}
+}
+@container(max-width:345px){
+ #modelManager .tabs button{padding-inline:9px}
+ #modelState .model-row{grid-template-columns:minmax(0,1fr) 76px 62px}
+ .model-name b{font-size:13px}
+ .model-row .model-asr{flex-direction:column;gap:3px}
+ .model-path summary{flex-wrap:wrap}
+ .model-path summary .grow{flex-basis:70px}
+}
+@media(forced-colors:active){
+ .model-asr input{appearance:auto}
+ .model-asr input::after{display:none}
+}

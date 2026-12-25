@@ -99,11 +99,12 @@
  test('full editor and dock without overflow',fits()&&$('.generate').getBoundingClientRect().bottom<$('#dock').getBoundingClientRect().top);
  await snapshot('narrow');await snapshot('narrow-result');
  test('980px editor, player, memory and window controls fit',fits()&&$('#close').getBoundingClientRect().right<=innerWidth&&$('footer').innerText.includes('内存'));
+ test('short window keeps both generation buttons above the player',$('.generate').getBoundingClientRect().bottom<$('#dock').getBoundingClientRect().top);
  await snapshot('wide');
  nav('settings');test('player setting independent from metrics',$('#bottomPlayer').checked&&$('#metrics').checked&&$('#dock').hidden);
  await snapshot('settings');
- $('#bottomPlayer').click();await act.prefs();await sync();
- test('disabled preference persisted by local backend',C.opts.bottomPlayer===false&&C.opts.metrics===true);
+ $('#bottomPlayer').click();await preferences.flush();await sync();
+ test('disabled preference persisted by local backend',C.opts.bottomPlayer===false&&C.opts.metrics===true&&!$('footer').hidden);
  qa.action='checkSettings';await wait(()=>!qa.action,'saved settings file');
  await act.open(project);
  await wait(()=>$('.inline-result #preview')?.duration>0&&$('#peaks i'),'inline preview');
@@ -115,18 +116,32 @@
 
  await snapshot('inline');
  nav('settings');test('disabled state reflected on settings page',!$('#bottomPlayer').checked);
- $('#bottomPlayer').click();$('#metrics').click();await act.prefs();await sync();nav('clone');
+ $('#bottomPlayer').click();$('#metrics').click();await preferences.flush();await sync();nav('clone');
  await wait(()=>$('#dock #preview')?.duration>0,'re-enable');
  test('re-enable player independently of hidden metrics',C.opts.bottomPlayer===true&&$('footer').hidden&&!$('#dock').hidden&&!$('.inline-result'));
- nav('settings');$('#metrics').click();await act.prefs();
+ nav('settings');$('#metrics').click();await preferences.flush();
+ const tab=mode=>$('#tab-'+mode).click();
  for(const mode of ['design','multi','srt']){
-  nav(mode);test(mode+' has own player, no stale output',!$('#dock').hidden&&!$('#preview')&&$('#transportPlay').disabled);
+  if(mode==='design')nav(mode);else tab(mode);
+  test(mode+' has own player, no stale output',!$('#dock').hidden&&!$('#preview')&&$('#transportPlay').disabled);
+  if(mode==='design'){
+   input($('#script'),'声音设计草稿\n'.repeat(55));input($('#pace'),'1.25');
+   $('.controls details').open=true;$('#script').scrollTop=190
+  }
+  if(mode==='multi')input($('#script'),'旁白：第一句。\n小雨：第二句。');
   if(mode==='srt'){
    doc.result=qa.file;draw();await wait(()=>$('#preview')?.duration>0&&$('#peaks i'),'subtitle player');
    $('[data-do=zoom]').click();test('SRT timeline zoom',$('.wave-scroll').scrollWidth>$('.wave-scroll').clientWidth);
    $('[data-do=zoom]').click();test('SRT zoom reset',$('.wave-scroll').scrollWidth===$('.wave-scroll').clientWidth)
   }
  }
+ tab('design');
+ test('restore design draft, settings and scroll',doc.text.startsWith('声音设计草稿')&&doc.speed===1.25&&$('.controls details').open&&$('#script').scrollTop>150&&!path);
+ tab('multi');await wait(()=>doc.rows.length===2,'resume speaker parsing');
+ test('multi text and roles survived rapid switching',doc.text.includes('小雨：第二句')&&speaker(doc.rows[1])==='小雨'&&!path);
+ tab('clone');
+ test('clone retains its project, sample, speed and audio',path===project&&doc.voice===sample.id&&doc.speed===1&&doc.result&&$('#dock').dataset.file===doc.result);
+ tab('srt');test('subtitle result remains separate',doc.result===qa.file&&$('#dock').dataset.file===qa.file);
  nav('queue');test('other pages have no pinned player',$('#dock').hidden&&!$('#preview'));
  test('no script errors',!faults.length);
  qa.action='done'

@@ -14,8 +14,8 @@ using Microsoft.Web.WebView2.Core;
 using System.Reflection;
 using System.Security.Cryptography;
 using Microsoft.Win32;
-[assembly: AssemblyTitle("QF Voice Studio")]
-[assembly: AssemblyProduct("QF Voice Studio")]
+[assembly: AssemblyTitle("QF STUDIO")]
+[assembly: AssemblyProduct("QF STUDIO")]
 [assembly: AssemblyCompany("QFeng1207")]
 
 class StudioWindow:Form {
@@ -130,12 +130,12 @@ class StudioWindow:Form {
         Directory.CreateDirectory(profile);
         bool first;
         using(var mutex=new Mutex(true,"Local\\QFVoiceStudio_0_1"+(test?"_qa":""),out first)){
-            if(!first){MessageBox.Show("QF Voice Studio 已经启动，请查看任务栏或托盘。");return;}
+            if(!first){MessageBox.Show("QF STUDIO 已经启动，请查看任务栏或托盘。");return;}
             Application.Run(new StudioWindow());
         }
     }
     StudioWindow(){
-        Text="QF Voice Studio";
+        Text="QF STUDIO";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         Size=new Size(Math.Min(1510,Screen.PrimaryScreen.WorkingArea.Width),Math.Min(970,Screen.PrimaryScreen.WorkingArea.Height));
@@ -352,7 +352,7 @@ class StudioWindow:Form {
     async Task Proof(){
         await Task.Delay(650);
         File.WriteAllText(Path.Combine(profile,"pages.txt"),"");
-        foreach(string page in new[]{"home","clone","voices","community","design","multi","srt","queue","api","engine","settings"}){
+        foreach(string page in new[]{"home","clone","voices","community","design","multi","srt","image","queue","api","engine","settings"}){
             await view.ExecuteScriptAsync("document.querySelector('dialog[open]')?.close();nav('"+page+"')");
             await Task.Delay(350);
             var report=await view.ExecuteScriptAsync("JSON.stringify([document.querySelector('main').innerText.slice(0,140),document.body.scrollWidth,innerWidth,window.faults])");

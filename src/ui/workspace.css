@@ -26,6 +26,48 @@ footer{grid-column:1/-1;height:36px;padding-inline:var(--edge);gap:clamp(12px,1.
 .meter b{font-weight:500;color:var(--ink)}
 .meter svg{width:46px;height:16px;stroke:var(--blue);stroke-width:1.5}
 .meter:nth-last-child(odd) svg{stroke:var(--accent)}
+/* One stable tab strip, outside the editor's scrolling area. */
+#voiceTabs{
+ container-type:inline-size;flex:none;width:min(1840px,100% - 2 * var(--edge));
+ margin:clamp(8px,1.55vh,18px) auto 0;padding:5px;overflow-x:auto;scrollbar-width:thin;
+ background:linear-gradient(115deg,#ffffffaa,#f6f7ff80),var(--glass);border:1px solid #ffffffcf;
+ border-radius:17px;box-shadow:inset 0 1px 1px #fff,0 3px 13px #354e980e,0 1px 3px #4055a008
+}
+.voice-strip{
+ position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));
+ min-width:calc(var(--count) * 101px);height:clamp(40px,4.7vh,46px)
+}
+.voice-strip::before{
+ content:"";position:absolute;inset-block:0;left:0;width:calc(100% / var(--count));pointer-events:none;
+ border-radius:12px;transform:translateX(calc(var(--active) * 100%));
+ background:linear-gradient(115deg,color-mix(in srgb,var(--blue) 11%,#e6f5ff),color-mix(in srgb,var(--accent) 23%,#eef1ff));
+ box-shadow:inset 0 1px 2px #fff,inset 0 -2px 4px #6553db12,0 2px 6px #5056bb1c
+}
+#voiceTabs button{
+ position:relative;min-width:0;padding:0 5px;border:0;border-radius:12px;background:transparent;
+ color:#43577c;box-shadow:none;outline-offset:-3px;gap:9px
+}
+#voiceTabs button[aria-selected=true]{font-weight:700;color:color-mix(in srgb,var(--blue) 58%,#0d1657)}
+#voiceTabs button[aria-selected=true] svg{stroke-width:2.2}
+#voiceTabs button[aria-selected=false]:hover{color:var(--blue);background:#ffffff99}
+#voiceTabs:not([hidden])+main{padding:clamp(9px,1.6vh,20px) var(--edge) var(--edge);scrollbar-gutter:auto}
+@container (max-width:865px){
+ #voiceTabs button{font-size:13px;gap:5px}
+ #voiceTabs svg{width:16px;height:16px}
+}
+@container (max-width:735px){
+ #voiceTabs svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .voice-strip::before{transition:transform .3s cubic-bezier(.22,1.08,.35,1)}
+ #voiceTabs button svg{transition:transform .3s var(--spring)}
+ #voiceTabs button:hover:not(:active) svg{transform:translateY(-1px) scale(1.09)}
+ #voiceTabs:not([hidden])+main>.enter{animation-duration:.2s}
+}
+@media(forced-colors:active){
+ .voice-strip::before{display:none}
+ #voiceTabs button[aria-selected=true]{border:2px solid Highlight}
+}
 /* Balanced columns. Only the content scrolls, leaving playback accessible. */
 main:has(.workspace){padding:var(--edge);scrollbar-gutter:auto}
 main>.workspace,.transport{max-width:1840px;margin:auto}
@@ -191,9 +233,12 @@ main>.workspace,.transport{max-width:1840px;margin:auto}
  .wave-track{height:48px}
  footer{height:32px}
 }
+@media(max-height:800px){
+ .workspace{--space:9px}
+ #script{height:20vh}
+}
 @media(max-height:750px){
  :root{--bar:49px;--edge:10px}
- .workspace{--space:9px}
  .workspace .box{padding:10px 13px}
  .controls .tabs button,.formats span,.controls select,.controls input[type=number]{padding-block:4px}
  .controls .label,.controls .field>span{margin-bottom:3px}
@@ -211,6 +256,14 @@ main>.workspace,.transport{max-width:1840px;margin:auto}
  #bottom{padding-top:4px;margin-top:4px;padding-bottom:0}
  .groupTitle{padding-block:4px 0}
  aside button{height:clamp(28px,5.25vh,36px)}
+}
+@media(max-height:705px){
+ #voiceTabs{margin-top:7px;padding:4px;border-radius:15px}
+ .voice-strip{height:35px}
+ #voiceTabs:not([hidden])+main{padding-block:7px}
+ .workspace .controls{--space:6px}
+ .controls details{padding-top:3px}
+ .voice-slot{gap:3px}
 }
 @media(max-width:850px){
  .workspace .editor{grid-template-columns:1fr}
@@ -235,6 +288,19 @@ main>.workspace,.transport{max-width:1840px;margin:auto}
 }
 aside button.new-version span::after{content:"";display:inline-block;width:7px;height:7px;margin-left:9px;vertical-align:middle;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px var(--wash)}
 #updateBar{width:100%}
+.history-head{margin-bottom:6px;gap:12px}
+.history-head>.row:first-child{gap:16px}
+#historyKinds{gap:3px;padding:3px}
+#historyKinds button{flex:auto;gap:6px;font-size:13px;padding:5px 12px}
+#historyKinds svg{width:16px;height:16px}
+#historyKinds span{font-size:12px;font-variant-numeric:tabular-nums;line-height:1.6;min-width:20px;padding:0 5px;border-radius:12px;background:#ffffff85}
+#historyKinds .sel span{background:var(--wash)}
+#historyTools{margin-left:auto;font-size:13px}
+@media(max-width:1100px){
+ .history-head>.row:first-child{gap:10px}
+ #historyKinds button{padding-inline:8px;gap:4px}
+ #historyTools{gap:7px}
+}
 #versionActions{gap:8px}
 #releaseNotes summary,details:has(#rtUrl) summary{cursor:pointer;color:var(--blue)}
 #rtUrl{margin:10px 0}

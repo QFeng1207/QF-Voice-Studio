@@ -25,6 +25,10 @@ community-accounts.json
 *.dpapi
 astrbot-link.json
 local-models.path
+local-image-models.path
+image-models.path
+image-settings.json
+image-prompts.json
 /QF Voice Studio Data/
 /models/
 /voices/

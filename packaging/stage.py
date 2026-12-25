@@ -57,7 +57,7 @@ def stage():
             elif n.startswith(py):
                 r=n[len(py):]
                 targets=[engine/'python_embeded'/r]
-                if '/' not in r or r.startswith(('Lib/site-packages/numpy','Lib/site-packages/psutil')):
+                if '/' not in r or r.startswith(('Lib/site-packages/numpy','Lib/site-packages/psutil','Lib/site-packages/PIL/','Lib/site-packages/pillow-','Lib/site-packages/pillow.libs/')):
                     targets.append(app/'py'/r)
             else: continue
             for t in targets:

@@ -118,7 +118,8 @@ partial class StudioWindow {
             await CheckCaption();
             await Check("home cards share a glass surface","$('.hero.glass')&&$$('.dashboard>.glass').length===2&&$$('.tile>.glass').length===4");
             await Snapshot("rest");
-            var lens=json.Deserialize<int[]>(await view.ExecuteScriptAsync("var link=$('nav [data-v=design]'),lb=link.getBoundingClientRect(),lens=()=>getComputedStyle(link,'::before');[lb.x,lb.y,lb.width,lb.height].map(Math.round)"));
+            await Check("voice and image entries and no voice tabs on home","$('#voiceTabs').hidden&&$$('nav button').map(b=>b.dataset.v).join()==='home,sound,image,queue,api,engine,settings'&&$('nav [data-v=sound]').textContent==='声音克隆'&&$('nav [data-v=image]').textContent==='图片生成'");
+            var lens=json.Deserialize<int[]>(await view.ExecuteScriptAsync("var link=$('nav [data-v=sound]'),lb=link.getBoundingClientRect(),lens=()=>getComputedStyle(link,'::before');[lb.x,lb.y,lb.width,lb.height].map(Math.round)"));
             int lx=lens[0]+8,ly=lens[1]+8,rx=lens[0]+lens[2]-8,ry=lens[1]+lens[3]-8;
             await Mouse("mouseMoved",lx,ly);await Task.Delay(430);
             await Check("glass glint follows upper left","hoverCard===link&&parseFloat(lens().getPropertyValue('--shine-x'))<12&&parseFloat(lens().getPropertyValue('--shine-y'))<27&&lens().backdropFilter!=='none'");
@@ -128,10 +129,19 @@ partial class StudioWindow {
             await Mouse("mousePressed",rx,ry);await Task.Delay(130);
             await Check("glass compresses without moving the target","parseFloat(lens().scale)<1&&link.getBoundingClientRect().width===lb.width");
             await Mouse("mouseReleased",rx,ry);await Task.Delay(60);
-            await Check("edge click selects one page with a refracting lens","page==='design'&&$$('nav [aria-current=page]').length===1&&$('nav .sel').getAnimations({subtree:true}).some(a=>a.animationName==='refract')");
+            await Check("edge click selects one page with a refracting lens","page==='clone'&&$$('nav [aria-current=page]').length===1&&$('nav .sel').getAnimations({subtree:true}).some(a=>a.animationName==='refract')");
+            await Check("voice tabs keep the original order","!$('#voiceTabs').hidden&&$$('#voiceTabs button').map(b=>b.textContent).join()==='克隆配音,音色管理,音色社区,声音设计,多角色配音,SRT 字幕配音'&&$('#tab-clone').tabIndex===0");
+            await Task.Delay(450);
+            await Snapshot("voice-clone");
+            await view.ExecuteScriptAsync("$('#tab-multi').click();$('#tab-multi').focus();$('#tab-multi').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))");
+            await Check("keyboard changes only the voice panel","page==='srt'&&document.activeElement===$('#tab-srt')&&$('#voicePanel').getAttribute('aria-labelledby')==='tab-srt'&&$$('#voiceTabs [aria-selected=true]').length===1&&$('nav .sel')===link&&!link.getAnimations({subtree:true}).some(a=>a.animationName==='glide')");
+            await view.ExecuteScriptAsync("nav('home');link.click()");
+            await Check("parent resumes last voice page","page==='srt'&&$('#tab-srt').tabIndex===0&&$('#pageName').textContent==='声音克隆'");
+            await Task.Delay(420);
+            await Snapshot("voice-srt");
             await view.ExecuteScriptAsync("nav('home');$('#collapse').click()");
             await Task.Delay(250);
-            var compact=json.Deserialize<int[]>(await view.ExecuteScriptAsync("var ob=$('nav [data-v=clone]').getBoundingClientRect();[ob.x+ob.width/2,ob.y+ob.height/2].map(Math.round)"));
+            var compact=json.Deserialize<int[]>(await view.ExecuteScriptAsync("var ob=$('nav [data-v=sound]').getBoundingClientRect();[ob.x+ob.width/2,ob.y+ob.height/2].map(Math.round)"));
             await Mouse("mouseMoved",compact[0],compact[1]);await Task.Delay(315);
             Note(await view.ExecuteScriptAsync("[document.body.className,hoverCard?.dataset.v,$('aside').scrollWidth,$('aside').clientWidth]"));
             await Check("compact glass rail","document.body.classList.contains('compact')&&hoverCard?.closest('nav')&&getComputedStyle($('nav .sel'),'::after').display==='none'&&$('aside').scrollWidth<=$('aside').clientWidth");
@@ -186,8 +196,9 @@ partial class StudioWindow {
             for(int i=0;i<40&&await view.ExecuteScriptAsync("!!(audioCheck.duration>0&&$('#peaks i'))")!="true";i++)await Task.Delay(125);
             await Check("WAV and waveform load in the independent player","audioCheck.duration>0&&$('#peaks i')&&audioCheck.closest('#dock')&&!$('#dock').hidden&&$('#seek').max>0");
             var peaks=json.Deserialize<int[]>(await view.ExecuteScriptAsync("var waveBox=$('#peaks').getBoundingClientRect();[waveBox.x+waveBox.width*.44,waveBox.y+waveBox.height/2].map(Math.round)"));
-            await Mouse("mouseMoved",peaks[0],peaks[1]);await Mouse("mousePressed",peaks[0],peaks[1]);await Mouse("mouseReleased",peaks[0],peaks[1]);await Task.Delay(280);
-            Note(await view.ExecuteScriptAsync("({duration:audioCheck.duration,seekable:audioCheck.seekable.length?audioCheck.seekable.end(0):0,timeAfterSeek:audioCheck.currentTime})"));
+            await Mouse("mouseMoved",peaks[0],peaks[1]);await Mouse("mousePressed",peaks[0],peaks[1]);await Mouse("mouseReleased",peaks[0],peaks[1]);
+            for(int i=0;i<50&&await view.ExecuteScriptAsync("!audioCheck.paused&&audioCheck.currentTime>audioCheck.duration*.46")!="true";i++)await Task.Delay(80);
+            Note(await view.ExecuteScriptAsync("({duration:audioCheck.duration,seekable:audioCheck.seekable.length?audioCheck.seekable.end(0):0,timeAfterSeek:audioCheck.currentTime,paused:audioCheck.paused,muted:audioCheck.muted,ready:audioCheck.readyState})"));
             await Check("waveform seek and muted playback","audioCheck.muted&&!audioCheck.paused&&audioCheck.currentTime>audioCheck.duration*.44&&audioCheck.currentTime<audioCheck.duration*.75");
             await view.ExecuteScriptAsync("audioCheck.pause()");
             await Snapshot("workspace");
@@ -223,7 +234,7 @@ partial class StudioWindow {
             await view.ExecuteScriptAsync("nav('queue')");
             await Check("queue and history panels","$('#running').closest('.glass')&&$('#history').closest('.glass')");
             await view.ExecuteScriptAsync("nav('settings')");
-            await Check("settings glass surfaces","$$('.box.glass').length===4&&!$('.box:not(.glass)')");
+            await Check("settings glass surfaces","$$('.pref-nav button').length===5&&$$('#pref-general .box.glass').length===3&&!$('.box:not(.glass)')");
             await Task.Delay(380);
             await Snapshot("settings");
             await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]}");
@@ -231,7 +242,7 @@ partial class StudioWindow {
             await Mouse("mouseMoved",x,y);await Task.Delay(100);
             await Check("reduced motion","!canTilt.matches&&!hoverCard&&getComputedStyle($('.tile .card-face')).transform==='none'&&!document.getAnimations().length");
             await Mouse("mouseMoved",rx,ry);await Task.Delay(95);
-            await Check("stationary glass under reduced motion","!hoverCard&&getComputedStyle($('nav [data-v=design]'),'::before').transform==='none'&&!document.getAnimations().length");
+            await Check("stationary glass under reduced motion","!hoverCard&&getComputedStyle($('nav [data-v=sound]'),'::before').transform==='none'&&!document.getAnimations().length");
             SetViewport(1170,655);await Task.Delay(300);
             // A fractional WebView zoom can round the CSS viewport up by one pixel.
             if(await view.ExecuteScriptAsync("innerHeight>655")=="true"){Height-=Pixel(2);await Task.Delay(250);}
@@ -241,9 +252,13 @@ partial class StudioWindow {
             await Check("short window controls fit","$('#head').getBoundingClientRect().right<$('#caption').getBoundingClientRect().left&&$('#close').getBoundingClientRect().right<=innerWidth");
             SetViewport(980,640);await Task.Delay(300);
             await Check("narrow window uses icon navigation","innerWidth<=1060&&$('aside').offsetWidth<=74&&$('aside').scrollHeight<=$('aside').clientHeight&&$('aside').scrollWidth<=$('aside').clientWidth");
+            await view.ExecuteScriptAsync("nav('clone');$('#tab-design').click()");
+            await Check("compact tabs fit without motion","$$('#voiceTabs button').every(b=>b.scrollWidth<=b.clientWidth+1)&&!$('#voiceTabs').getAnimations({subtree:true}).length&&!$('#voicePanel').getAnimations().length");
+            await Snapshot("voice-narrow");
             await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia","{\"features\":[{\"name\":\"forced-colors\",\"value\":\"active\"}]}");
             await Task.Delay(150);
             await Check("high contrast marks selection without glass","matchMedia('(forced-colors:active)').matches&&getComputedStyle($('nav .sel'),'::before').display==='none'&&getComputedStyle($('nav .sel')).borderStyle==='solid'");
+            await Check("high contrast marks voice tab","getComputedStyle($('#tab-design')).borderStyle==='solid'&&getComputedStyle($('.voice-strip'),'::before').display==='none'");
             await CheckClose();
             await Check("narrow editor toolbar fits","$('#pageName').getBoundingClientRect().right<$('#head').getBoundingClientRect().left&&$('#head').getBoundingClientRect().right<$('#caption').getBoundingClientRect().left&&$('#close').getBoundingClientRect().right<=innerWidth");
             await Check("no JS failures","!window.faults.length");

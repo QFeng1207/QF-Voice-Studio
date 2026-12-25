@@ -16,6 +16,7 @@
  const reference='你好，欢迎使用语音工作室。今天的天气真不错。';
  const add=name=>api('add',{file:qa.file,name,role:'示例音色',text:reference,group:'测试'});
  const a=await add('自然'),b=await add('轻声');
+ await preferences.save({unloadAfterTask:true});
  await sync();nav('api');
  await wait(()=>speechCfg&&speechDetail?.stats,'load API');
  test('starts stopped, no startup side effect',!speechDetail.on&&!$('#speechLogin').checked&&!$('#speechAuto').checked);
@@ -82,6 +83,8 @@
  test('status updates while engine is loading',!!speechDetail.live.length&&!$('#speechRecords').innerText.includes('这是一条'));
  await wait(()=>$('#playing audio')?.duration>0,'real synthesis',230);
  test('desktop preview and statistics',speechDetail.stats[0]===1&&speechDetail.stats[1]>.3&&$('#playing audio').duration>.3);
+ const after=await api('status');
+ test('API releases the model while keeping the local engine ready',after.engine==='已就绪'&&!after.loadedModel&&!after.releaseError);
  test('no chat text in call history',!$('#speechRecords').innerText.includes('这是一条')&&!!$('#speechRecords [data-do=play]'));
  await capture('records');act.stopAudio();tap('speechClear');confirm();
  await wait(()=>!speechDetail.recent.length,'clear cache');

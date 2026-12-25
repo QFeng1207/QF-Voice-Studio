@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https://*.qfmedia.local data:; media-src https://*.qfmedia.local; frame-src http://127.0.0.1:*; object-src 'none'; base-uri 'none';">
-<title>QF Voice Studio</title>
+<title>QF STUDIO</title>
 <link href="studio.css?v=desk-1" rel="stylesheet">
 <link href="chooser.css?v=ref-1" rel="stylesheet">
-<link href="workspace.css?v=updates-1" rel="stylesheet">
+<link href="workspace.css?v=24-5" rel="stylesheet">
+<link href="models.css?v=24-1" rel="stylesheet">
 <link href="community.css?v=4" rel="stylesheet">
+<link href="images.css?v=24-2" rel="stylesheet">
+<link href="preferences.css?v=24-6" rel="stylesheet">
 </head>
 <body>
-<aside><div id="brand"><img src="brand.png" alt=""><strong>QF Voice Studio</strong></div><nav></nav><div class="grow"></div><div id="bottom"></div></aside>
+<aside><div id="brand"><img src="brand.png" alt=""><strong>QF STUDIO</strong></div><nav></nav><div class="grow"></div><div id="bottom"></div></aside>
 <section id="desk">
 <header>
  <div class="row"><button id="collapse" title="折叠侧栏" aria-label="折叠侧栏"></button><h1 id="pageName">首页</h1><div class="row" id="project"></div></div>
@@ -22,6 +25,7 @@
   <button id="close" aria-label="关闭窗口" title="关闭窗口"></button>
  </div>
 </header>
+<div id="voiceTabs" hidden><div class="voice-strip" role="tablist" aria-label="声音克隆"></div></div>
 <main><h2>正在打开工作室…</h2></main>
 <section id="dock" aria-label="底部播放器" hidden></section>
 <div id="playing" hidden></div>
@@ -29,10 +33,13 @@
 </section>
 <footer></footer>
 <dialog></dialog><div role="status" id="toast"></div>
-<script src="studio.js?v=community-2"></script><script src="pinyin-pro.js?v=api-1"></script>
+<script src="studio.js?v=30"></script><script src="pinyin-pro.js?v=api-1"></script>
 <script src="player.js?v=desk-1"></script>
-<script src="create.js?v=desk-1"></script><script src="manage.js?v=ref-1"></script>
-<script src="speech.js?v=api-3"></script>
+<script src="create.js?v=24-4"></script><script src="manage.js?v=30"></script>
+<script src="models.js?v=24-6"></script>
+<script src="speech.js?v=30"></script>
 <script src="chooser.js?v=ref-1"></script><script src="casting.js?v=api-1"></script>
-<script src="community.js?v=5"></script>
+<script src="community.js?v=voice-1"></script>
+<script src="mask.js?v=24"></script><script src="images.js?v=24-6"></script>
+<script src="preferences.js?v=30"></script>
 </body></html>

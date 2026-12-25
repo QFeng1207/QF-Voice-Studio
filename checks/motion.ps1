@@ -1,9 +1,11 @@
 # Compile a test-only desktop shell against the actual local UI and worker.
-param([switch]$Revision,[string]$Models='',[switch]$Service,[switch]$Workspace,[switch]$Updates,[switch]$Community)
+param([switch]$Revision,[string]$Models='',[switch]$Service,[switch]$Workspace,[switch]$Updates,[switch]$Community,[switch]$Images,[switch]$ImageGPU,[switch]$ModelManager,[switch]$History,[switch]$Preferences,[switch]$PreferencesGPU)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
-if($Service -or $Workspace -or $Updates -or $Community){$Revision=$true}
-$area=if($Community){'community'}elseif($Updates){'updates'}elseif($Workspace){'workstation'}elseif($Service){'astrbot'}elseif($Revision){'rev2'}else{'motion'}
+if($ImageGPU){$Images=$true}
+if($PreferencesGPU){$Preferences=$true}
+if($Service -or $Workspace -or $Updates -or $Community -or $Images -or $ModelManager -or $History -or $Preferences){$Revision=$true}
+$area=if($Preferences){'preferences'}elseif($History){'history'}elseif($ModelManager){'model-manager'}elseif($Images){'images'}elseif($Community){'community'}elseif($Updates){'updates'}elseif($Workspace){'workstation'}elseif($Service){'astrbot'}elseif($Revision){'rev2'}else{'motion'}
 $profile=if($Revision){'qa-'+(Get-Date -Format 'yyyyMMdd-HHmmss')}else{'proof'}
 $stage=New-Item -Path "build\$area\$profile" -ItemType Directory -Force
 $dir=$stage.Parent.FullName
@@ -13,6 +15,15 @@ if ($Revision) {
     if(!$Models){$Models=(Get-Content -LiteralPath "$bin\local-models.path" -Encoding utf8 -Raw).Trim()}
     if(!(Test-Path -LiteralPath $Models -PathType Container)){throw 'Missing test models'}
     $options=@{setup=$true;boot='lazy';autoASR=$false;models=$Models;root="$stage\data"}
+    if($Workspace){$options.metrics=$true}
+    if($PreferencesGPU){$options.preferenceGPU=$true}
+    if($ImageGPU){
+        $options.imageQA=$true
+        $mock=Start-Process -FilePath "$bin\py\python.exe" -ArgumentList '-B checks\images.py --serve' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -RedirectStandardOutput "$stage\port.txt" -RedirectStandardError "$stage\mock.log" -PassThru
+        for($i=0;$i -lt 100 -and !(Get-Content "$stage\port.txt" -ErrorAction SilentlyContinue);$i++){Start-Sleep -Milliseconds 100}
+        $options.visionPort=[int](Get-Content "$stage\port.txt")
+        if(!$options.visionPort){throw 'Test vision server unavailable'}
+    }
     $options | ConvertTo-Json | Set-Content "$stage\settings.json" -Encoding utf8
     Write-Output $stage.FullName
 } elseif (!(Test-Path -LiteralPath "$stage\settings.json")) {
@@ -26,6 +37,14 @@ if ($Revision) {
     # Only the native file dialog is stubbed. WebView, storage, engine and decoder are real.
     $hostCode=$hostCode.Replace('if(cmd=="@folder"){','if(cmd=="@pick"){result=TestWave();}else if(cmd=="@folder"){')
     if($Workspace){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("workstation.js");')}
+    if($Preferences){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("preferences_ui.js");')}
+    if($ModelManager){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("models_ui.js");')}
+    if($History){
+        & "$bin\py\python.exe" -B checks\history_fixture.py "$stage\settings.json"
+        if($LASTEXITCODE){throw 'History fixture failed'}
+        $hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("history_ui.js");')
+    }
+    if($Images){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("image_ui.js");')}
     if($Updates){$hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("updates_ui.js");')}
     if($Community){
         $hostCode=$hostCode.Replace('await RevisionCheck();','await RevisionCheck("community_ui.js");')
@@ -48,4 +67,5 @@ $p=Start-Process -FilePath "$dir\motion.exe" -ArgumentList '--self-test' -Workin
 if(!$p.WaitForExit($(if($Revision){720000}else{65000}))){throw 'Test timeout'}
 Get-Content "$stage\motion.log" -Encoding utf8
 if($p.ExitCode){throw 'WebView2 motion check failed'}
+if($ImageGPU -and (!$mock.WaitForExit(1000) -or $mock.ExitCode)){throw 'Vision fixture failed'}
 

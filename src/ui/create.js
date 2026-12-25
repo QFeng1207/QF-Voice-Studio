@@ -5,24 +5,32 @@ const params=()=>Object.fromEntries(paramKeys.map(k=>[k,doc[k]]));
 function fresh(id){
  const mode=id==='clone'?C.opts.cloneMode||'advanced':id;
  const d={...defaults,...C.opts.defaults,mode,name:'未命名工程',text:'',rows:[],instruction:'',voice:'',naming:C.opts.naming||''};
- if(!S.models.int8.ok&&S.models.bf16.ok)d.model='bf16';
- if(!d.split)d.split=lengths(d);return d
+ d.model=modelManager.current();
+ d.split=d.split?.slice()||lengths(d);return d
 }
 const lengths=d=>d.lang==='EN'?[6,14,20,28]:[d.mode==='basic'?20:25,50,65,85];
-function remember(){drafts[pageMode(doc.mode)]={doc,path}}
+function remember(){drafts[pageMode(doc.mode)]={doc,path,dirty}}
 function change(){dirty=true;remember();if($('#saved'))$('#saved').textContent='尚未保存'}
-async function autosave(){
- if(!doc)return;remember();
- const before=JSON.stringify(doc);
- await api('save',{doc,auto:true});
- if(JSON.stringify(doc)===before){dirty=false;if($('#saved'))$('#saved').textContent='已自动备份'}
+async function saveDraft(options){
+ const target=doc,key=pageMode(target.mode),before=JSON.stringify(target);
+ remember();
+ const file=await api('save',{doc:target,...options});
+ const draft=drafts[key];
+ if(draft?.doc!==target)return;
+ if(!options.auto)draft.path=file||options.path;
+ if(JSON.stringify(target)===before)draft.dirty=false;
+ if(doc!==target)return;
+ path=draft.path;dirty=draft.dirty;
+ const status=$('#saved');
+ if(status){status.title=path;status.textContent=dirty?'尚未保存':options.auto?'已自动备份':'已保存'}
 }
+function autosave(){if(doc)return saveDraft({auto:true})}
 async function loadDoc(d,p=''){
  if(dirty)await autosave();
  doc=d;path=p;dirty=false;
  if(['advanced','basic'].includes(doc.mode)&&!doc.reference)doc.reference=doc.rows.find(r=>r.sample&&r.sample.id===doc.voice)?.sample;
  delete doc.redo;delete doc.completed;
- remember();nav(pageMode(doc.mode))
+ remember();delete voicePositions[pageMode(doc.mode)];nav(pageMode(doc.mode))
 }
 function selector(key,options,v=doc[key]){return `<select data-param="${key}">${opt(options,v)}</select>`}
 function number(key,min,max,step=1){return `<input type="number" data-param="${key}" min="${min}" max="${max}" step="${step}" value="${esc(doc[key])}">`}
@@ -90,7 +98,7 @@ function editor(){
 }
 function editorInit(){
  voiceEditorInit();
- if(multiVoice()&&!doc.cards&&doc.text&&!doc.rows.length)scheduleCast(0);
+ if(multiVoice()&&!doc.cards&&(doc.text||doc.rows.length)&&(!doc.rows.length||voicePositions[page]))scheduleCast(0);
  const set=(id,key)=>{if($(id))$(id).oninput=e=>{
   const value=e.target.value,bulk=key==='text'&&(Math.abs(value.length-doc.text.length)>1||e.inputType==='insertFromPaste');
   doc[key]=value;change();
@@ -162,7 +170,9 @@ function combine(){
 const stamp=t=>new Date(t*1000).toISOString().slice(11,23).replace('.',',');
 const marked=()=>$$('.marked:checked').map(x=>+x.value);
 async function submit(how,redo){
+ const target=doc;
  if(!doc.cards)await parseDoc();else combine();
+ if(doc!==target||!isEditor())return;
  if(!doc.rows.length)return toast('请添加台词');
  if(redo&&!redo.length)return toast('没有选中可重做的台词');
  if(multiVoice()){
@@ -187,18 +197,24 @@ async function submit(how,redo){
  const data=copy(doc);delete data.completed;delete data.redo;
  if(redo)data.redo=redo;
  data.naming=C.opts.naming||'';
+ const pending=how==='now'?{doc,old:copy(doc),redo,hash:JSON.stringify(doc)}:null;
+ const ids=new Set(singleVoice()?[doc.voice]:doc.rows.filter((r,i)=>!redo||redo.includes(i)).map(r=>r.voice));
+ remember();
  const id=await api('submit',{doc:data,priority:pr});
- if(doc.mode!=='design'){
+ if(data.mode!=='design'){
   const now=Date.now()/1000;
-  const ids=new Set(singleVoice()?[doc.voice]:doc.rows.filter((r,i)=>!redo||redo.includes(i)).map(r=>r.voice));
   C.lib.samples.forEach(s=>{if(ids.has(s.id))s.used=now})
  }
- if(how==='now'){selectedJob=id;submitted={doc:doc,old:copy(doc),redo,hash:JSON.stringify(doc)}}
- toast('任务 #'+id+' 已加入本地队列');remember();tick()
+ if(pending){selectedJob=id;submitted=pending}
+ toast('任务 #'+id+' 已加入本地队列');tick()
 }
 async function onResult(j){
- if(!submitted||submitted.doc!==doc||submitted.hash!==JSON.stringify(doc)||!isEditor()||$('dialog').open)return toast('生成完成，可在队列中试听并打开结果');
+ const job=submitted;
+ const current=()=>job&&job===submitted&&job.doc===doc&&isEditor()&&!$('dialog').open&&job.hash===JSON.stringify(doc);
+ const queued=()=>toast('生成完成，可在队列中试听并打开结果');
+ if(!current())return queued();
  const d=await api('job',{id:j.id});
+ if(!current())return queued();
  if(submitted.redo&&submitted.old.result){
   const ok=await modal('试听后再替换',`<p>本次重做 ${submitted.redo.length} 句。取消会保留工程中的原版本。</p><div class="two">${btn('listenModal','试听原版','play','',submitted.old.result)}${btn('listenModal','试听新版','play','soft',d.result)}</div><audio controls id="compare"></audio>`,[['ok','采用新版','primary'],['','保留原版']]);if(!ok)return
  }
@@ -215,25 +231,28 @@ Object.assign(act,{
  },
  recover:async()=>{const i=await modal('最近的自动备份','<p>打开副本后，可另存为新的工程。</p>',C.recovery.map((x,i)=>[String(i),new Date(+last(x).slice(5,-4)/1e6).toLocaleString()] ),true);if(i!=='')await act.open(C.recovery[+i])},
  save:async()=>{
+  const target=doc;
   if(multiVoice())try{await ensureRows()}catch(e){
-   if(doc.mode!=='srt')throw e;
+   if(target!==doc||doc.mode!=='srt')throw e;
    // Allow a partially typed timecode to be saved as a draft.
    scheduleCast(0)
   }
-  path=await api('save',{doc,path});dirty=false;remember();C=await api('config');toast('工程已保存');draw()
+  if(target!==doc)return;
+  await saveDraft({path});C=await api('config');toast('工程已保存')
  },
  saveAs:async()=>{
   const type=await modal('另存为工程','<p>便携工程包括使用到的录音、转录和片段，请留意隐私。两种工程均不包含模型。</p>',[['qfv','普通工程','primary'],['qfvz','便携工程'],['','取消']]);
   if(!type)return;
   if(type==='qfvz'&&multiVoice())await ensureRows();
   const dest=await api('@save',{filter:'工程|*.'+type,path:doc.name+'.'+type});if(!dest)return;
-  await api('save',{doc,path:dest,portable:type==='qfvz'});if(type==='qfv'){path=dest;dirty=false;remember();$('#saved').textContent='已保存';$('#saved').title=path}C=await api('config');toast('已另存为 '+last(dest))
+  if(type==='qfv')await saveDraft({path:dest});else await api('save',{doc,path:dest,portable:true});
+  C=await api('config');toast('已另存为 '+last(dest))
  },
  srtImport:async()=>{
   const file=await pick('字幕文件|*.srt');if(!file)return;
   const d=fresh('srt');d.text=await api('readText',{path:file});d.name=last(file).replace(/\.srt$/i,'');d.rows=await api('parse',{doc:d});d.cards=true;await loadDoc(d);change()
  },
- toggle:async()=>{if(doc.cards)combine();else if(doc.text.trim())await parseDoc();else doc.rows=[];doc.cards=!doc.cards;change();draw()},
+ toggle:async()=>{const target=doc;if(doc.cards)combine();else if(doc.text.trim())await parseDoc();else doc.rows=[];if(target!==doc||!isEditor())return;doc.cards=!doc.cards;change();draw()},
  switch:m=>{
   if(m===doc.mode)return;
   doc.mode=m;doc.split=lengths(doc);change();draw();

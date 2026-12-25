@@ -11,6 +11,7 @@ partial class StudioWindow {
             await Task.Delay(370);
             Verify("isolated QA profile",profile.Contains("qa-"));
             Verify("window and tray share icon",Icon!=null&&tray.Icon==Icon);
+            Verify("window and tray show QF STUDIO",Text=="QF STUDIO"&&tray.Text==Text);
             var program=File.ReadAllText(Path.Combine(Home,"../../checks",script));
             await view.ExecuteScriptAsync("window.qa={events:[],file:"+json.Serialize(TestWave())+"};\n"+program);
             for(int n=0;n<5200;n++){
